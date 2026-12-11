@@ -66,6 +66,11 @@ export interface ValidationContext {
      */
     references: CachingTrackingResolver;
     debug: boolean;
+    /**
+     * When true, opt-in deep validation resolves cross-architecture `#<unique-id>` node stubs and
+     * cross-document flow relationship references. When false, sub-architecture recursion is skipped.
+     */
+    deep?: boolean;
     /** The engine, so recursive rules can re-enter the pipeline for sub-architectures. */
     engine: ValidationEngine;
 }

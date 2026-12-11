@@ -235,21 +235,20 @@ references are fetched once. Both `DereferencingVisitor` and `ModelWalker` are a
 dereference through whatever `CalmReferenceResolver` they are given; caching/tracking is purely the
 caller's composition choice.
 
-### Resolution policy (design intent)
+### Resolution policy (`deep` option)
 
-Whether a given reference is resolvable is governed by a `ReferenceResolutionPolicy`, consulted in
-`canResolve`. The policy is a constructor input to the resolver adapter; the `CalmReferenceResolver`
-interface is unchanged. Two variants:
+Cross-architecture `#<unique-id>` fragment references on `details.detailed-architecture` (node
+stubs) and `flows[*].transitions[*].relationship-unique-id` (`calm-ref`) are governed by
+`ValidateRunOptions.deep` (`ValidationContext.deep`):
 
-- **shallow (default):** `canResolve` returns `false` for `detailed-architecture` document
-  references, so a shallow run never fetches or recurses into sub-architectures.
-- **deep (opt-in):** `canResolve` allows those references, so the node-details rule resolves and
-  validates each referenced sub-architecture (see §7).
-
-Because only the node-details rule uses `ValidationContext.references` (schemas load via
-`SchemaDirectory.getSchema` directly), the policy affects recursion alone. Child validation contexts
-reuse the same resolver, so the policy is inherited at every level of recursion. This is design
-intent; the policy type, its resolver wiring and the entry-point option are pending implementation.
+- **basic / opaque (default):** format checks and CALM Hub explicit `/versions/{version}` checks run
+  locally, while `#<unique-id>` target documents are not fetched so standalone architectures pass
+  without external files present. Whole-document `detailed-architecture` links preserve historical
+  recursive validation unless `deep: false` is passed explicitly.
+- **deep (`deep: true`, CLI `--deep`):** `NodeDetailsValidationRule` resolves each fragment-stripped
+  document base once via `CachingTrackingResolver`, validates the referenced architecture once,
+  verifies `#<unique-id>` target node and flow relationship existence, and detects stub drift
+  (`node-type` and declared stub `interfaces` IDs).
 
 ## 7. Phased validation
 

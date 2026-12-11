@@ -6,7 +6,7 @@
  * `scripts/check-browser-entry.mjs` enforces this on every test run. Node-only code lives
  * behind the root entry (`index.ts`) and is never imported from here.
  */
-export { validate } from './commands/validate/validate-core.js';
+export { validate, type ValidateRunOptions } from './commands/validate/validate-core.js';
 export {
     formatOutput,
     formatOutput as getFormattedOutput,
@@ -59,6 +59,8 @@ export { NoAuthPlugin } from './auth/no-auth-plugin.js';
 export {
     constructDocumentId,
     isConformantDocumentId,
+    isCalmHubDocumentUrl,
+    isValidCalmHubReference,
     namespaceFromDocumentId,
     resourceTypeFromDocumentId,
     isControlDocumentId,

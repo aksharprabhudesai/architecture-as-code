@@ -5,6 +5,7 @@ import { join, isAbsolute, resolve } from 'path';
 import { SchemaDirectory } from '../schema-directory';
 import { existsSync } from 'fs';
 import { getErrorMessage } from '../error-utils';
+import { parseDocumentReference } from '@finos/calm-models/model';
 import type { CalmDocumentType } from '@finos/calm-models/types';
 
 export class FileSystemDocumentLoader implements DocumentLoader {
@@ -61,9 +62,12 @@ export class FileSystemDocumentLoader implements DocumentLoader {
             throw this.notLoadedAtInitialisation(documentId, type);
         }
 
-        const resolvedPath = this.resolvePath(documentId);
+        const { documentReference } = parseDocumentReference(documentId);
+        const targetId = documentReference.length > 0 ? documentReference : documentId;
+
+        const resolvedPath = this.resolvePath(targetId);
         if (resolvedPath && existsSync(resolvedPath)) {
-            this.logger.debug(`Resolved relative path: ${documentId} -> ${resolvedPath}`);
+            this.logger.debug(`Resolved relative path: ${targetId} -> ${resolvedPath}`);
             const doc = await this.loadLocalFile(resolvedPath, type);
             if (doc) {
                 return doc;
@@ -72,22 +76,22 @@ export class FileSystemDocumentLoader implements DocumentLoader {
 
         let exists = false;
         try {
-            exists = existsSync(documentId);
+            exists = existsSync(targetId);
         } catch (err) {
-            this.logger.error(`Error checking existence of document ID ${documentId}: ${getErrorMessage(err)}. This could be because it isn't a file path.`);
+            this.logger.error(`Error checking existence of document ID ${targetId}: ${getErrorMessage(err)}. This could be because it isn't a file path.`);
         }
         if (exists) {
-            this.logger.info(`${documentId} exists, loading as file...`);
+            this.logger.info(`${targetId} exists, loading as file...`);
             // Use an absolute path so a load failure names a path a caller can act on,
             // even when documentId itself was relative.
-            const doc = await this.loadLocalFile(resolve(documentId), type);
+            const doc = await this.loadLocalFile(resolve(targetId), type);
             if (doc) {
                 return doc;
             }
-        } else if (isLocalPath(documentId)) {
+        } else if (isLocalPath(targetId)) {
             // A path with no URL scheme is ours: report the missing file rather than
             // letting a URL loader answer "Not a valid absolute URL".
-            await this.loadLocalFile(resolvedPath ?? resolve(documentId), type);
+            await this.loadLocalFile(resolvedPath ?? resolve(targetId), type);
         }
 
         this.logger.debug(`Document ID ${documentId} does not exist in file system, cannot load.`);
@@ -143,10 +147,12 @@ export class FileSystemDocumentLoader implements DocumentLoader {
     }
 
     resolvePath(reference: string): string | undefined {
-        if (this.basePath && isRelativePath(reference)) {
+        const { documentReference } = parseDocumentReference(reference);
+        const targetRef = documentReference.length > 0 ? documentReference : reference;
+        if (this.basePath && isRelativePath(targetRef)) {
             // Resolve against base path
             // Note: join handles relative segments like .. correctly
-            return join(this.basePath, reference);
+            return join(this.basePath, targetRef);
         }
         return undefined;
     }

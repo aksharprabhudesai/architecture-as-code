@@ -17,6 +17,7 @@ export interface ValidateOptions {
     calmHubUrl?: string;
     assetsPath?: string;
     urlToLocalFileMapping?: string;
+    deep?: boolean;
     verbose: boolean;
     strict: boolean;
     outputFormat: ValidateOutputFormat;
@@ -33,7 +34,9 @@ export async function runValidate(options: ValidateOptions) {
         const architecturePath = options.architecturePath ? resolveLocalPath(options.architecturePath, workspace) : undefined;
         const patternPath = options.patternPath ? resolveLocalPath(options.patternPath, workspace) : undefined;
         const timelinePath = options.timelinePath ? resolveLocalPath(options.timelinePath, workspace) : undefined;
-        const patternBasePath = patternPath && isLocalPath(patternPath) ? path.dirname(patternPath) : undefined;
+        const patternBasePath = patternPath && isLocalPath(patternPath)
+            ? path.dirname(patternPath)
+            : (options.deep && architecturePath && isLocalPath(architecturePath) ? path.dirname(architecturePath) : undefined);
         const docLoaderOpts = await parseDocumentLoaderConfig(options, urlToLocalMap, patternBasePath);
         const docLoader: DocumentLoader = buildDocumentLoader(docLoaderOpts);
         const schemaDirectory = await buildSchemaDirectory(docLoader, options.verbose);
@@ -74,7 +77,9 @@ export async function runValidate(options: ValidateOptions) {
             throw new Error('You must provide an architecture, a pattern, or a timeline');
         }
         const curieResolver = buildCurieResolverChain(options, schemaDirectory);
-        const outcome = await validate(architecture, pattern, timeline, schemaDirectory, options.verbose, curieResolver);
+        const outcome = options.deep
+            ? await validate(architecture, pattern, timeline, schemaDirectory, options.verbose, curieResolver, { deep: true })
+            : await validate(architecture, pattern, timeline, schemaDirectory, options.verbose, curieResolver);
         enrichWithDocumentPositions(outcome, documentContexts);
         const content = getFormattedOutput(outcome, options.outputFormat, toFormattingOptions(documentContexts));
         writeOutputFile(options.outputPath, content);

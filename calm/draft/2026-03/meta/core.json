@@ -57,7 +57,15 @@
           "type": "object",
           "properties": {
             "detailed-architecture": {
-              "type": "string"
+              "type": "string",
+              "description": "URI or relative path to an architecture document elaborating this node, or a calm-ref (<document>#<unique-id>) identifying the canonical node when this node is a cross-architecture stub. CALM Hub resource URLs must include an explicit /versions/{version} segment.",
+              "pattern": "^[^#]+(#[^#]+)?$",
+              "if": {
+                "pattern": "^[^#]*/calm/(namespaces|domains)/"
+              },
+              "then": {
+                "pattern": "^[^#]*/calm/(namespaces/[^/#]+/[^/#]+/[^/#]+|domains/[^/#]+/controls/[^/#]+/(requirement|configurations/[^/#]+))/versions/[^/#]+(#[^#]+)?$"
+              }
             },
             "required-pattern": {
               "type": "string"
@@ -323,6 +331,17 @@
           "additionalProperties": true
         }
       ]
+    },
+    "calm-ref": {
+      "type": "string",
+      "description": "Cross-document element reference (<document-url-or-path>#<unique-id>). CALM Hub resource URLs must include an explicit /versions/{version} segment.",
+      "pattern": "^[^#]+#[^#]+$",
+      "if": {
+        "pattern": "^[^#]*/calm/(namespaces|domains)/"
+      },
+      "then": {
+        "pattern": "^[^#]*/calm/(namespaces/[^/#]+/[^/#]+/[^/#]+|domains/[^/#]+/controls/[^/#]+/(requirement|configurations/[^/#]+))/versions/[^/#]+#[^#]+$"
+      }
     }
   }
 }

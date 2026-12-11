@@ -14,6 +14,7 @@ export {
     formatOutput as getFormattedOutput,
     ValidationFormattingOptions,
     ValidationDocumentContext,
+    type ValidateRunOptions,
 } from './commands/validate/validate.js';
 export { OutputFormat, ValidateOutputFormat } from './commands/validate/validate.js';
 export { runGenerate } from './commands/generate/generate.js';
@@ -113,6 +114,8 @@ export {
 export {
     constructDocumentId,
     isConformantDocumentId,
+    isCalmHubDocumentUrl,
+    isValidCalmHubReference,
     namespaceFromDocumentId,
     resourceTypeFromDocumentId,
     isControlDocumentId,

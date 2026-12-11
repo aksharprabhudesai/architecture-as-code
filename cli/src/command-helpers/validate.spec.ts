@@ -368,6 +368,36 @@ describe('runValidate', () => {
         expect(resolverArg).toBeUndefined();
     });
 
+    it('should forward { deep: true } and use architecture directory as basePath when deep is enabled without a pattern', async () => {
+        const options: ValidateOptions = {
+            architecturePath: 'nested/arch.json',
+            patternPath: undefined,
+            schemaDirectory: 'schemas',
+            deep: true,
+            verbose: false,
+            outputFormat: 'json',
+            outputPath: 'out.json',
+            strict: false,
+        };
+
+        await runValidate(options);
+
+        expect(mocks.parseDocumentLoaderConfig).toHaveBeenCalledWith(
+            options,
+            expect.any(Map),
+            path.resolve('nested')
+        );
+        expect(validate).toHaveBeenCalledWith(
+            dummyArch,
+            undefined,
+            undefined,
+            expect.anything(),
+            false,
+            undefined,
+            { deep: true }
+        );
+    });
+
     it('should use SchemaDirectoryReferenceResolver as Hub delegate for CURIE resolution', async () => {
         const hubDocument = { id: 'from-hub' };
         mocks.loadMissingDocument.mockImplementation(function (id: string, _: string) {

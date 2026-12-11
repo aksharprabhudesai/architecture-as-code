@@ -432,6 +432,21 @@ describe('withDetailedArchitectures', () => {
         expect(element(model, 'api/db')).toMatchObject({ kind: 'container', parent: 'api' });
         expect(model.conflicts).toEqual([]);
     });
+
+    it('does not compose a sibling architecture inside a peer #<unique-id> node stub', () => {
+        const siblingTradingArch: C4ArchitectureInput = {
+            nodes: [node('web-gui', 'webclient'), node('order-service', 'service')],
+            relationships: [],
+        };
+        const parentArch: C4ArchitectureInput = {
+            nodes: [node('web-gui', 'webclient', { 'detailed-architecture': './trading-system.arch.json#web-gui' })],
+            relationships: [],
+        };
+
+        const expanded = withDetailedArchitectures(parentArch, { 'web-gui': siblingTradingArch });
+        expect(expanded.nodes?.map((n) => n['unique-id'])).toEqual(['web-gui']);
+        expect(expanded.relationships).toEqual([]);
+    });
 });
 
 describe('C4 on the CALM architectures in this repository', () => {

@@ -30,6 +30,27 @@ export class CalmNodeDetails implements CalmAdaptable<CalmNodeDetailsSchema, Nul
         public detailedArchitecture?: ResolvableAndAdaptable<CalmCoreSchema,CalmCore>
     ) {}
 
+    get referencedNodeId(): string | undefined {
+        const fragment = this.detailedArchitecture?.fragment;
+        return fragment && !fragment.startsWith('/') ? fragment : undefined;
+    }
+
+    get referencedNode(): CalmNode | undefined {
+        const targetId = this.referencedNodeId;
+        if (!targetId || !this.detailedArchitecture?.isResolved) {
+            return undefined;
+        }
+        return this.detailedArchitecture.value.nodes.find(node => node.uniqueId === targetId);
+    }
+
+    async resolveReferencedNode(resolver: (url: string) => Promise<CalmCoreSchema>): Promise<CalmNode | undefined> {
+        if (!this.detailedArchitecture || !this.referencedNodeId) {
+            return undefined;
+        }
+        await this.detailedArchitecture.dereference(resolver);
+        return this.referencedNode;
+    }
+
     toCanonicalSchema(): NullSchema {
         throw new Error('This should not partake or be called in the canonical form');
     }
@@ -61,8 +82,20 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
         public additionalProperties?: Record<string, unknown>
     ) {}
 
+    get referencedNodeId(): string | undefined {
+        return this.details?.referencedNodeId;
+    }
+
+    get referencedNode(): CalmNode | undefined {
+        return this.details?.referencedNode;
+    }
+
+    async resolveReferencedNode(resolver: (url: string) => Promise<CalmCoreSchema>): Promise<CalmNode | undefined> {
+        return this.details?.resolveReferencedNode(resolver);
+    }
+
     toCanonicalSchema(): CalmNodeCanonicalModel {
-        const details = this.details?.detailedArchitecture?.isResolved
+        const details = this.details?.detailedArchitecture?.isResolved && !this.referencedNodeId
             ? this.details.detailedArchitecture.value.toCanonicalSchema()
             : undefined;
 

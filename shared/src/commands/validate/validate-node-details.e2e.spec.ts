@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import path from 'path';
 import { validate } from './validate.js';
 import { ValidationOutcome } from './validation.output.js';
 import { FileSystemDocumentLoader } from '../../document-loader/file-system-document-loader.js';
@@ -7,6 +8,7 @@ import { SchemaDirectory } from '../../schema-directory.js';
 import { calmSchemaDir } from '../../test/test-utils';
 
 const schemaDir = calmSchemaDir();
+const draft202603SchemaDir = path.resolve(__dirname, '../../../../calm/draft/2026-03/meta');
 
 const CYCLIC_ARCH_URL = 'https://calm.example.com/cyclic-arch.json';
 const NESTED_ARCH_URL = 'https://calm.example.com/nested-arch.json';
@@ -135,5 +137,198 @@ describe('validate node-details E2E', () => {
 
         expect(singleReference.length).toBeGreaterThan(0);
         expect(sharedReference.map(o => o.path)).toEqual(singleReference.map(o => o.path));
+    });
+
+    describe('Issue 27 Option 1 E2E (TraderX web-gui + RefData accounts-service + draft 2026-03 schemas)', () => {
+        const DRAFT_CORE_SCHEMA = 'https://calm.finos.org/draft/2026-03/meta/core.json';
+
+        const tradingSystemArch = {
+            $schema: DRAFT_CORE_SCHEMA,
+            nodes: [
+                {
+                    'unique-id': 'trader',
+                    'node-type': 'actor',
+                    name: 'Trader',
+                    description: 'Human trader'
+                },
+                {
+                    'unique-id': 'web-gui',
+                    'node-type': 'webclient',
+                    name: 'TraderX Web GUI',
+                    description: 'Canonical front-end web application'
+                }
+            ],
+            relationships: [
+                {
+                    'unique-id': 'trader-to-web-gui',
+                    description: 'Trader uses Web GUI',
+                    'relationship-type': {
+                        interacts: {
+                            actor: 'trader',
+                            nodes: ['web-gui']
+                        }
+                    }
+                }
+            ]
+        };
+
+        const refDataSystemArch = {
+            $schema: DRAFT_CORE_SCHEMA,
+            nodes: [
+                {
+                    'unique-id': 'accounts-service',
+                    'node-type': 'service',
+                    name: 'Accounts Service',
+                    description: 'Canonical Reference Data accounts microservice',
+                    interfaces: [
+                        {
+                            'unique-id': 'accounts-https',
+                            host: 'accounts.refdata.internal',
+                            port: 8443
+                        }
+                    ]
+                },
+                {
+                    'unique-id': 'accounts-db',
+                    'node-type': 'database',
+                    name: 'Accounts DB',
+                    description: 'Accounts backing store'
+                }
+            ],
+            relationships: [
+                {
+                    'unique-id': 'accounts-to-db',
+                    description: 'Accounts Service queries Accounts DB',
+                    'relationship-type': {
+                        connects: {
+                            source: { node: 'accounts-service' },
+                            destination: { node: 'accounts-db' }
+                        }
+                    }
+                }
+            ]
+        };
+
+        const traderxIntegrationArch = {
+            $schema: DRAFT_CORE_SCHEMA,
+            nodes: [
+                {
+                    'unique-id': 'web-gui',
+                    'node-type': 'webclient',
+                    name: 'TraderX Web GUI (stub)',
+                    description: 'Local stub for Trading System web-gui',
+                    details: {
+                        'detailed-architecture': 'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system/versions/1.0.0#web-gui'
+                    }
+                },
+                {
+                    'unique-id': 'accounts-service',
+                    'node-type': 'service',
+                    name: 'Accounts Service (stub)',
+                    description: 'Local stub for RefData accounts-service with interface stub',
+                    interfaces: [
+                        { 'unique-id': 'accounts-https' }
+                    ],
+                    details: {
+                        'detailed-architecture': 'https://hub.example.com/calm/namespaces/refdata/architectures/refdata-system/versions/2.1.0#accounts-service'
+                    }
+                }
+            ],
+            relationships: [
+                {
+                    'unique-id': 'web-gui-to-accounts',
+                    description: 'Web GUI fetches account reference data',
+                    'relationship-type': {
+                        connects: {
+                            source: { node: 'web-gui' },
+                            destination: {
+                                node: 'accounts-service',
+                                interfaces: ['accounts-https']
+                            }
+                        }
+                    }
+                }
+            ],
+            flows: [
+                {
+                    'unique-id': 'account-lookup-flow',
+                    name: 'Account Lookup Flow',
+                    description: 'Trader opens Web GUI which queries RefData Accounts Service',
+                    transitions: [
+                        {
+                            'relationship-unique-id': 'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system/versions/1.0.0#trader-to-web-gui',
+                            'sequence-number': 1,
+                            description: 'Trader interacts with Web GUI'
+                        },
+                        {
+                            'relationship-unique-id': 'web-gui-to-accounts',
+                            'sequence-number': 2,
+                            description: 'Web GUI connects to Accounts Service'
+                        }
+                    ]
+                }
+            ]
+        };
+
+        async function draftSchemaDirWith(docs: Record<string, object>): Promise<SchemaDirectory> {
+            const fsLoader = new FileSystemDocumentLoader([draft202603SchemaDir], false, undefined, false);
+            const dir = new SchemaDirectory(new InMemoryDocumentLoader(docs, fsLoader));
+            await dir.loadSchemas();
+            return dir;
+        }
+
+        it('passes basic validation against draft 2026-03 core.json & flow.json without external documents loaded (Use Case 5)', async () => {
+            const dir = await draftSchemaDirWith({});
+            const outcome = await validate(traderxIntegrationArch, undefined, undefined, dir, false);
+
+            expect(outcome.hasErrors).toBe(false);
+            expect(outcome.jsonSchemaValidationOutputs).toEqual([]);
+            expect(outcome.spectralSchemaValidationOutputs).toEqual([]);
+        });
+
+        it('rejects unversioned CALM Hub URLs in both draft 2026-03 JSON Schema and Spectral/semantic checks (#2682)', async () => {
+            const dir = await draftSchemaDirWith({});
+            const unversionedArch = {
+                ...traderxIntegrationArch,
+                nodes: [
+                    {
+                        ...traderxIntegrationArch.nodes[0],
+                        details: {
+                            'detailed-architecture': 'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system#web-gui'
+                        }
+                    },
+                    traderxIntegrationArch.nodes[1]
+                ]
+            };
+
+            const outcome = await validate(unversionedArch, undefined, undefined, dir, false);
+            expect(outcome.hasErrors).toBe(true);
+            // Rejected by both draft 2026-03 JSON Schema (if/then pattern) and NodeDetailsValidationRule
+            expect(
+                outcome.jsonSchemaValidationOutputs.some(o =>
+                    o.code === 'json-schema'
+                    && o.path === '/nodes/0/details/detailed-architecture'
+                )
+            ).toBe(true);
+            expect(
+                outcome.jsonSchemaValidationOutputs.some(o =>
+                    o.code === 'node-details-validation'
+                    && o.path === '/nodes/0/details/detailed-architecture'
+                    && o.message === 'CALM Hub reference \'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system#web-gui\' must include an explicit \'/versions/<version>\' segment.'
+                )
+            ).toBe(true);
+        });
+
+        it('passes deep validation when canonical nodes, interface stubs, and cross-document flow relationships match', async () => {
+            const dir = await draftSchemaDirWith({
+                'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system/versions/1.0.0': tradingSystemArch,
+                'https://hub.example.com/calm/namespaces/refdata/architectures/refdata-system/versions/2.1.0': refDataSystemArch
+            });
+            const outcome = await validate(traderxIntegrationArch, undefined, undefined, dir, false, undefined, { deep: true });
+
+            expect(outcome.hasErrors).toBe(false);
+            expect(outcome.jsonSchemaValidationOutputs).toEqual([]);
+            expect(outcome.spectralSchemaValidationOutputs).toEqual([]);
+        });
     });
 });
