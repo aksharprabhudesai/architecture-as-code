@@ -163,6 +163,31 @@ export function findLatestCalmCoreSchemaUrl(schemaDirectory: SchemaDirectory): s
     })[0];
 }
 
+/**
+ * Finds the most recent loaded CALM `flow.json` meta-schema that defines a root standalone flow
+ * document schema (`$ref` or `properties` at root; CALM 1.0–1.3 `flow.json` only contained `defs`).
+ */
+export async function findLatestCalmStandaloneFlowSchema(
+    schemaDirectory: SchemaDirectory
+): Promise<{ url: string; schema: object } | undefined> {
+    const flowSchemaPattern = /calm\.finos\.org\/.*\/meta\/flow\.json$/;
+    const matches = schemaDirectory.getLoadedSchemas()
+        .filter(id => flowSchemaPattern.test(id))
+        .sort((a, b) => {
+            const isRelease = (url: string) => url.includes('/release/');
+            if (isRelease(a) !== isRelease(b)) return isRelease(a) ? -1 : 1;
+            return b.localeCompare(a, undefined, { numeric: true });
+        });
+
+    for (const url of matches) {
+        const schema = await schemaDirectory.getSchema(url);
+        if (schema && typeof schema === 'object' && ('$ref' in schema || 'properties' in schema)) {
+            return { url, schema };
+        }
+    }
+    return undefined;
+}
+
 export function convertJsonSchemaIssuesToValidationOutputs(jsonSchemaIssues: ErrorObject[], source: string): ValidationOutput[] {
     return jsonSchemaIssues.map(issue => {
         const rawPath = issue.instancePath ?? '';

@@ -65,7 +65,11 @@ export interface ValidationContext {
      * both dedupe ("validate each sub-architecture once") and cycle safety.
      */
     references: CachingTrackingResolver;
+    /** Optional architecture-scoped resolver for cross-document `calm-ref` resolution when `-p` and `-a` are in different directories. */
+    refSourceReferences?: CachingTrackingResolver;
     debug: boolean;
+    /** Opt-in deep validation of cross-document `calm-ref` element references (`--resolve-references`). */
+    resolveReferences?: boolean;
     /** The engine, so recursive rules can re-enter the pipeline for sub-architectures. */
     engine: ValidationEngine;
 }

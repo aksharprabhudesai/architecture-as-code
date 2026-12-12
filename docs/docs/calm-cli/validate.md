@@ -27,6 +27,7 @@ If the architecture does not match the pattern, the command will output a list o
 - **`-c, --calm-hub-url <url>`**: URL to CALMHub instance.
 - **`--assets-path <path>`**: Local path to a CALM assets directory. Resolves `detailed-architecture` and control CURIEs from the filesystem without a Hub.
 - **`-u, --url-to-local-file-mapping <path>`**: Path to a JSON file that maps URLs to local file paths (see [URL to Local File Mapping](#url-to-local-file-mapping-validate) below).
+- **`--resolve-references`**: Resolve cross-document `calm-ref` element references (`ref-source` node stubs and flow transitions) and verify target existence and stub consistency.
 - **`--strict`**: When enabled, the CLI will fail if any warnings are reported (default: false).
 - **`-f, --format <format>`**: The format of the output (choices: "json", "junit", "pretty", default: "json").
 - **`-o, --output <file>`**: Path location at which to output the validation results.

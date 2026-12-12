@@ -9,6 +9,8 @@ import { JsonSchemaValidationRule } from './rules/json-schema-rule.js';
 import { ControlsValidationRule } from './rules/controls-rule.js';
 import { InterfacesValidationRule } from './rules/interfaces-rule.js';
 import { NodeDetailsValidationRule } from './rules/node-details-rule.js';
+import { RefSourceValidationRule } from './rules/ref-source-rule.js';
+import { isBundledCoreOrFlowMetaSchema, isStandaloneFlowDocument } from './validate-ref-sources.js';
 
 /**
  * Runs a set of {@link ValidationRule}s over a {@link ValidationContext} and aggregates their
@@ -63,7 +65,7 @@ export function createDefaultValidationEngine(): ValidationEngine {
             validationRulesForPattern,
             'pattern',
             context => (context.pattern ? stripRefs(context.pattern) : undefined),
-            context => context.mode === 'architecture-with-pattern' || context.mode === 'pattern-only'
+            context => (context.mode === 'architecture-with-pattern' || context.mode === 'pattern-only') && !isBundledCoreOrFlowMetaSchema(context.pattern)
         ),
         new SpectralValidationRule(
             'spectral-architecture',
@@ -71,7 +73,7 @@ export function createDefaultValidationEngine(): ValidationEngine {
             validationRulesForArchitecture,
             'architecture',
             context => (context.architecture ? JSON.stringify(context.architecture) : undefined),
-            context => context.mode === 'architecture-with-pattern' || context.mode === 'architecture-only'
+            context => (context.mode === 'architecture-with-pattern' || context.mode === 'architecture-only') && !isStandaloneFlowDocument(context.architecture)
         ),
         new SpectralValidationRule(
             'spectral-timeline',
@@ -84,6 +86,7 @@ export function createDefaultValidationEngine(): ValidationEngine {
         new JsonSchemaValidationRule(),
         new ControlsValidationRule(),
         new InterfacesValidationRule(),
-        new NodeDetailsValidationRule()
+        new NodeDetailsValidationRule(),
+        new RefSourceValidationRule()
     ]);
 }

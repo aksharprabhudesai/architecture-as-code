@@ -489,6 +489,84 @@ describe('runValidate', () => {
         expect(mocks.loggerError).toHaveBeenCalledWith('An error occurred while validating: Direct URL authentication failed');
         expect(mocks.loggerError).not.toHaveBeenCalledWith('Cause: token request failed');
     });
+
+    it('defaults basePath to architecture directory and forwards resolveReferences when --resolve-references is set', async () => {
+        const archPath = path.join('banking', 'statement-generator.arch.json');
+        mocks.loadMissingDocument.mockImplementation(function (filePath: string) {
+            if (filePath.endsWith('statement-generator.arch.json')) return Promise.resolve(dummyArch);
+            return Promise.resolve(undefined);
+        });
+
+        await runValidate({
+            architecturePath: archPath,
+            patternPath: undefined,
+            schemaDirectory: 'schemas',
+            resolveReferences: true,
+            verbose: false,
+            outputFormat: 'json',
+            outputPath: 'out.json',
+            strict: false,
+        });
+
+        expect(mocks.parseDocumentLoaderConfig).toHaveBeenCalledWith(
+            expect.objectContaining({ resolveReferences: true }),
+            expect.anything(),
+            path.dirname(path.resolve(archPath))
+        );
+        expect(validate).toHaveBeenCalledWith(
+            dummyArch,
+            undefined,
+            undefined,
+            expect.anything(),
+            false,
+            undefined,
+            { resolveReferences: true }
+        );
+    });
+
+    it('keeps pattern basePath for schemaDirectory while anchoring referenceResolver to architecture directory when -p and -a differ', async () => {
+        const patternPath = path.join('patterns', 'pattern.json');
+        const archPath = path.join('banking', 'arch.json');
+
+        await runValidate({
+            architecturePath: archPath,
+            patternPath,
+            schemaDirectory: 'schemas',
+            resolveReferences: true,
+            verbose: false,
+            outputFormat: 'json',
+            outputPath: 'out.json',
+            strict: false,
+        });
+
+        expect(mocks.parseDocumentLoaderConfig).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({ resolveReferences: true }),
+            expect.any(Map),
+            path.dirname(path.resolve(patternPath))
+        );
+        expect(mocks.parseDocumentLoaderConfig).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({ resolveReferences: true }),
+            expect.any(Map),
+            path.dirname(path.resolve(archPath))
+        );
+        expect(validate).toHaveBeenCalledWith(
+            dummyArch,
+            dummyPattern,
+            undefined,
+            expect.anything(),
+            false,
+            undefined,
+            expect.objectContaining({
+                resolveReferences: true,
+                referenceResolver: expect.objectContaining({
+                    canResolve: expect.any(Function),
+                    resolve: expect.any(Function),
+                }),
+            })
+        );
+    });
 });
 
 describe('exitBasedOffOfValidationOutcome', () => {

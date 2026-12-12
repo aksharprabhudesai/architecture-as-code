@@ -17,6 +17,7 @@ export interface ValidateOptions {
     calmHubUrl?: string;
     assetsPath?: string;
     urlToLocalFileMapping?: string;
+    resolveReferences?: boolean;
     verbose: boolean;
     strict: boolean;
     outputFormat: ValidateOutputFormat;
@@ -34,7 +35,9 @@ export async function runValidate(options: ValidateOptions) {
         const patternPath = options.patternPath ? resolveLocalPath(options.patternPath, workspace) : undefined;
         const timelinePath = options.timelinePath ? resolveLocalPath(options.timelinePath, workspace) : undefined;
         const patternBasePath = patternPath && isLocalPath(patternPath) ? path.dirname(patternPath) : undefined;
-        const docLoaderOpts = await parseDocumentLoaderConfig(options, urlToLocalMap, patternBasePath);
+        const archBasePath = architecturePath && isLocalPath(architecturePath) ? path.dirname(architecturePath) : undefined;
+        const basePath = patternBasePath ?? (options.resolveReferences ? archBasePath : undefined);
+        const docLoaderOpts = await parseDocumentLoaderConfig(options, urlToLocalMap, basePath);
         const docLoader: DocumentLoader = buildDocumentLoader(docLoaderOpts);
         const schemaDirectory = await buildSchemaDirectory(docLoader, options.verbose);
         await schemaDirectory.loadSchemas();
@@ -74,7 +77,24 @@ export async function runValidate(options: ValidateOptions) {
             throw new Error('You must provide an architecture, a pattern, or a timeline');
         }
         const curieResolver = buildCurieResolverChain(options, schemaDirectory);
-        const outcome = await validate(architecture, pattern, timeline, schemaDirectory, options.verbose, curieResolver);
+        let referenceResolver: CalmReferenceResolver | undefined;
+        if (options.resolveReferences && archBasePath && patternBasePath && archBasePath !== patternBasePath) {
+            const archLoaderOpts = await parseDocumentLoaderConfig(options, urlToLocalMap, archBasePath);
+            const archDocLoader = buildDocumentLoader(archLoaderOpts);
+            const archSchemaDirectory = await buildSchemaDirectory(archDocLoader, options.verbose);
+            referenceResolver = new SchemaDirectoryReferenceResolver(archSchemaDirectory);
+        }
+        const outcome = options.resolveReferences
+            ? await validate(
+                architecture,
+                pattern,
+                timeline,
+                schemaDirectory,
+                options.verbose,
+                curieResolver,
+                referenceResolver ? { resolveReferences: true, referenceResolver } : { resolveReferences: true }
+            )
+            : await validate(architecture, pattern, timeline, schemaDirectory, options.verbose, curieResolver);
         enrichWithDocumentPositions(outcome, documentContexts);
         const content = getFormattedOutput(outcome, options.outputFormat, toFormattingOptions(documentContexts));
         writeOutputFile(options.outputPath, content);

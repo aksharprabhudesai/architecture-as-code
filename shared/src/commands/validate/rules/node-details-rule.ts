@@ -32,6 +32,7 @@ export class NodeDetailsValidationRule implements ValidationRule {
                 schemaDirectory: dir,
                 references,
                 debug: dbg,
+                resolveReferences: context.resolveReferences,
                 engine: context.engine
             });
 

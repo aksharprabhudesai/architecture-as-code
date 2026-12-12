@@ -7,6 +7,7 @@ import {
     addFileToBundle,
     resolveFilePath,
     extractReferenceValue,
+    extractAllReferences,
     isNarrativeWorkspaceManifestEntry,
     MANIFEST_FILENAME,
     REFERENCE_PROPERTIES,
@@ -42,6 +43,20 @@ describe('bundle', () => {
             expect(REFERENCE_PROPERTIES).toContain('$ref');
             expect(REFERENCE_PROPERTIES).toContain('requirement-url');
             expect(REFERENCE_PROPERTIES).toContain('config-url');
+            expect(REFERENCE_PROPERTIES).toContain('ref-source');
+        });
+
+        it('extracts ref-source and #-gated relationship-unique-id without capturing local bare relationship IDs', () => {
+            const refs = extractAllReferences({
+                nodes: [{ 'unique-id': 'web-gui', 'ref-source': 'trading-system#web-gui' }],
+                flows: [{
+                    transitions: [
+                        { 'relationship-unique-id': 'local-rel-only' },
+                        { 'relationship-unique-id': 'trading-system#web-to-orders' },
+                    ],
+                }],
+            });
+            expect(refs).toEqual(['trading-system#web-gui', 'trading-system#web-to-orders']);
         });
     });
 

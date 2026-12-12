@@ -11,6 +11,7 @@ registerOutputFormatter('junit', junitFormatter);
 
 export {
     validate,
+    type ValidateExecutionOptions,
     formatOutput as getFormattedOutput,
     ValidationFormattingOptions,
     ValidationDocumentContext,

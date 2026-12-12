@@ -40,6 +40,7 @@ export const BROWSER_COMMAND_SUPPORT: readonly BrowserCommandSupport[] = [
             { flags: '-c, --calm-hub-url <url>', description: 'URL to CALMHub instance', supported: false },
             { flags: '--assets-path <path>', description: 'Local path to CALM assets directory for resolving CURIEs without a Hub', supported: false },
             { flags: '-u, --url-to-local-file-mapping <path>', description: 'Path to mapping file which maps URLs to local paths', supported: true },
+            { flags: '--resolve-references', description: 'Resolve cross-document calm-ref element references and verify target existence and stub consistency.', supported: true },
             { flags: '--strict', description: 'When run in strict mode, the CLI will fail if any warnings are reported.', supported: false },
             { flags: '-f, --format <format>', description: 'The format of the output', supported: true, choices: ['json', 'junit', 'pretty'], defaultValue: 'json' },
             { flags: '-o, --output <file>', description: 'Path location at which to output the generated file.', supported: false },

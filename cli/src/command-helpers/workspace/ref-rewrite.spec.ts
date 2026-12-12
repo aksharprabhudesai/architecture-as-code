@@ -206,4 +206,41 @@ describe('ref-rewrite orchestrators', () => {
         // only 'a' is processed; bad/missing are skipped
         expect(results.map(r => r.docId)).toEqual(['a']);
     });
+
+    it('promotes ref-source and #-gated relationship-unique-id across bare IDs and version bumps without corrupting local bare IDs', async () => {
+        await write('trading.json', { $id: idAt('trading-system', '1.1.0'), title: 'Trading System' });
+        await write('statement.json', {
+            $id: idAt('statement-gen', '1.0.0'),
+            title: 'Statement Generator',
+            nodes: [
+                {
+                    'unique-id': 'web-gui',
+                    'node-type': 'webclient',
+                    'ref-source': 'trading-system#web-gui',
+                },
+            ],
+            flows: [
+                {
+                    'unique-id': 'flow-1',
+                    transitions: [
+                        { 'relationship-unique-id': 'trading-system', 'sequence-number': 1, description: 'Local rel sharing bare ID name' },
+                        { 'relationship-unique-id': `${idAt('trading-system', '1.0.0')}#web-to-orders`, 'sequence-number': 2, description: 'Cross-doc calm-ref' },
+                    ],
+                },
+            ],
+        });
+        const manifest: WorkspaceManifest = {
+            'trading-system': { path: 'files/trading.json', type: 'architecture' },
+            'statement-gen': { path: 'files/statement.json', type: 'architecture' },
+        };
+
+        const rules = await buildRefRulesFromDiskIds(manifest, bundlePath);
+        const results = await syncReferences(bundlePath, manifest, rules);
+
+        const updated = await loadJson(path.join(bundlePath, 'files', 'statement.json'));
+        expect(updated.nodes[0]['ref-source']).toBe(`${idAt('trading-system', '1.1.0')}#web-gui`);
+        expect(updated.flows[0].transitions[0]['relationship-unique-id']).toBe('trading-system');
+        expect(updated.flows[0].transitions[1]['relationship-unique-id']).toBe(`${idAt('trading-system', '1.1.0')}#web-to-orders`);
+        expect(results.find(r => r.docId === 'statement-gen')!.changeCount).toBe(2);
+    });
 });
