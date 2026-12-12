@@ -69,8 +69,11 @@ export class ModelWalker {
                 return;
             }
             const nextActive = ref ? new Set(activeRefs).add(ref) : activeRefs;
+            const lookupRef = 'documentReference' in obj && typeof obj.documentReference === 'string' && obj.documentReference.length > 0
+                ? obj.documentReference
+                : ref;
             try {
-                if (!obj.isResolved && ref && this.resolver.canResolve(ref)) {
+                if (!obj.isResolved && lookupRef && this.resolver.canResolve(lookupRef)) {
                     await obj.dereference(this.resolver.resolve.bind(this.resolver));
                 }
                 await this.hook?.onResolvable(obj, path);

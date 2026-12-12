@@ -1,5 +1,5 @@
-import { CalmNode, CalmNodeDetails } from './node.js';
-import { CalmNodeSchema, CalmNodeDetailsSchema } from '../types/core-types.js';
+import { CalmNode, CalmNodeDetails, CalmNodeRefSource } from './node.js';
+import { CalmCoreSchema, CalmNodeSchema, CalmNodeDetailsSchema } from '../types/core-types.js';
 import { ResolvableAndAdaptable } from './resolvable';
 import { CalmCore } from './core';
 
@@ -295,5 +295,90 @@ describe('CalmNode', () => {
         const node = CalmNode.fromSchema(schema);
         expect(node.additionalProperties).toEqual({ foo: 'bar', bar: 42 });
         expect(node.toCanonicalSchema().additionalProperties).toEqual({ foo: 'bar', bar: 42 });
+    });
+
+    describe('refSource (CalmNodeRefSource)', () => {
+        const refDataUrl = 'https://calmhub.example.com/calm/namespaces/ref-data/architectures/accounts/versions/1.0.0';
+        const refDataArchitecture: CalmCoreSchema = {
+            nodes: [
+                {
+                    'unique-id': 'accounts-service',
+                    'node-type': 'service',
+                    name: 'Canonical Accounts Service',
+                    description: 'Reference Data Accounts Service',
+                    interfaces: [
+                        { 'unique-id': 'modern-rest-v2', host: 'accounts.refdata.internal', port: 8443 }
+                    ]
+                }
+            ],
+            relationships: []
+        };
+
+        it('parses ref-source as a CalmNodeRefSource and resolves directly to the canonical CalmNode', async () => {
+            const stubSchema: CalmNodeSchema = {
+                'unique-id': 'accounts-service',
+                'node-type': 'service',
+                name: 'Accounts Service (Stub)',
+                description: 'Statement Generator stub for Ref Data Accounts Service',
+                'ref-source': `${refDataUrl}#accounts-service`,
+                interfaces: [{ 'unique-id': 'modern-rest-v2' }]
+            };
+
+            const stubNode = CalmNode.fromSchema(stubSchema);
+            expect(stubNode.refSource).toBeInstanceOf(CalmNodeRefSource);
+            expect(stubNode.refSource).toBeInstanceOf(ResolvableAndAdaptable);
+            expect(stubNode.additionalProperties).toBeUndefined();
+            expect(stubNode.refSource!.reference).toBe(`${refDataUrl}#accounts-service`);
+            expect(stubNode.refSource!.documentReference).toBe(refDataUrl);
+            expect(stubNode.refSource!.targetUniqueId).toBe('accounts-service');
+            expect(stubNode.toCanonicalSchema()['ref-source']).toBe(`${refDataUrl}#accounts-service`);
+
+            const requestedUrls: string[] = [];
+            await stubNode.refSource!.dereference(async (url) => {
+                requestedUrls.push(url);
+                return refDataArchitecture;
+            });
+
+            expect(requestedUrls).toEqual([refDataUrl]);
+            expect(stubNode.refSource!.value).toBeInstanceOf(CalmNode);
+            expect(stubNode.refSource!.value.name).toBe('Canonical Accounts Service');
+            expect(stubNode.toCanonicalSchema()['ref-source']).toBe(`${refDataUrl}#accounts-service`);
+        });
+
+        it('keeps details.detailedArchitecture completely orthogonal on the same node', async () => {
+            const detailArch: CalmCoreSchema = {
+                nodes: [
+                    { 'unique-id': 'internal-cache', 'node-type': 'database', name: 'Cache', description: 'Local cache' }
+                ],
+                relationships: []
+            };
+            const node = CalmNode.fromSchema({
+                'unique-id': 'accounts-service',
+                'node-type': 'service',
+                name: 'Accounts Service',
+                description: 'Node with both ref-source and detailed-architecture',
+                'ref-source': `${refDataUrl}#accounts-service`,
+                details: { 'detailed-architecture': './accounts-adapter.arch.json' }
+            });
+
+            await node.refSource!.dereference(async () => refDataArchitecture);
+            await node.details!.detailedArchitecture!.dereference(async () => detailArch);
+
+            expect(node.refSource!.value).toBeInstanceOf(CalmNode);
+            expect(node.details!.detailedArchitecture!.value).toBeInstanceOf(CalmCore);
+            expect(node.details!.detailedArchitecture!.value.nodes[0].uniqueId).toBe('internal-cache');
+        });
+
+        it('throws when target unique-id is missing or calm-ref is malformed', async () => {
+            const missing = new CalmNodeRefSource('./ref-data.json#missing-service');
+            await expect(missing.dereference(async () => refDataArchitecture)).rejects.toThrow(
+                'Referenced node \'missing-service\' was not found in \'./ref-data.json\''
+            );
+
+            const malformed = new CalmNodeRefSource('./ref-data.json');
+            await expect(malformed.dereference(async () => refDataArchitecture)).rejects.toThrow(
+                'Invalid calm-ref \'./ref-data.json\': expected \'<document-url-or-path>#<unique-id>\''
+            );
+        });
     });
 });

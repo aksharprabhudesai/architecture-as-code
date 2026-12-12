@@ -518,6 +518,15 @@ describe('Document ID Utils', () => {
             expect(isControlDocumentId(DOCUMENT_ID)).toBe(false);
             expect(isControlDocumentId('my-arch')).toBe(false);
         });
+
+        it('rejects document and control IDs carrying a #fragment or ?query in the version segment', () => {
+            expect(isConformantDocumentId(`${DOCUMENT_ID}#accounts-service`)).toBe(false);
+            expect(isConformantDocumentId(`${DOCUMENT_ID}?foo=1`)).toBe(false);
+            expect(isConformantDocumentId('https://example.com/calm/domains/security/controls/ac/requirement/versions/1.0.0#req-1')).toBe(false);
+            expect(isConformantDocumentId('https://example.com/calm/domains/security/controls/ac/requirement/versions/1.0.0?foo=1')).toBe(false);
+            expect(isConformantDocumentId('https://example.com/calm/domains/security/controls/ac/configurations/prod/versions/1.0.0#cfg-1')).toBe(false);
+            expect(isConformantDocumentId('https://example.com/calm/domains/security/controls/ac/configurations/prod/versions/1.0.0?foo=1')).toBe(false);
+        });
     });
 
     describe('normalizeBaseUrl', () => {

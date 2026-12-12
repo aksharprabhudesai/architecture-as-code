@@ -63,6 +63,7 @@ describe('file-system-document-loader', () => {
 
         const result = await loader.loadMissingDocument('subdir/relative.json', 'schema');
         expect(result).toEqual(exampleSchema);
+        await expect(loader.loadMissingDocument('subdir/relative.json#node-1', 'architecture')).resolves.toEqual(exampleSchema);
     });
 
     it('returns undefined for resolvePath when no basePath provided', () => {

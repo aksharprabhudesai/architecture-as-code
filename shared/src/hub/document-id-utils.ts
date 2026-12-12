@@ -7,7 +7,7 @@ import { isValidResourceType, ResourceType } from './resource-types.js';
 // $id encodes the full versioned path served by the User Facing controls API:
 //   $BASE_URL/calm/namespaces/$NAMESPACE/$TYPE/$MAPPING_ID/versions/$VERSION
 
-const NAMESPACE_RESOURCE_ID_PATTERN = /^(.*)\/calm\/namespaces\/([^/]+)\/([^/]+)\/([^/]+)\/versions\/([^/]+)$/;
+const NAMESPACE_RESOURCE_ID_PATTERN = /^(.*)\/calm\/namespaces\/([^/]+)\/([^/]+)\/([^/]+)\/versions\/([^/?#]+)$/;
 export interface DocumentMetadata extends DocumentIdMetadata {
     name: string; // pulled from 'title', or from 'name' for a flow. Required.
     description?: string; // pulled from 'description' if present. When writing back description is set to '' if absent.
@@ -31,8 +31,8 @@ interface DocumentIdMetadata {
 //   configuration:  $BASE_URL/calm/domains/$DOMAIN/controls/$CONTROL/configurations/$CONFIG/versions/$VERSION
 export type ControlDocumentKind = 'requirement' | 'configuration';
 
-const CONTROL_REQUIREMENT_ID        = /^(.*)\/calm\/domains\/([^/]+)\/controls\/([^/]+)\/requirement\/versions\/([^/]+)$/;
-const CONTROL_CONFIGURATION_ID      = /^(.*)\/calm\/domains\/([^/]+)\/controls\/([^/]+)\/configurations\/([^/]+)\/versions\/([^/]+)$/;
+const CONTROL_REQUIREMENT_ID        = /^(.*)\/calm\/domains\/([^/]+)\/controls\/([^/]+)\/requirement\/versions\/([^/?#]+)$/;
+const CONTROL_CONFIGURATION_ID      = /^(.*)\/calm\/domains\/([^/]+)\/controls\/([^/]+)\/configurations\/([^/]+)\/versions\/([^/?#]+)$/;
 
 export interface ControlDocumentMetadata {
     rawDocumentId: string;

@@ -21,7 +21,10 @@ export class CalmCore implements CalmAdaptable<CalmCoreSchema, CalmCoreCanonical
     ) {}
 
     toCanonicalSchema(): CalmCoreCanonicalModel {
+        const raw = this.originalJson as Record<string, unknown>;
         return {
+            ...(typeof raw['$id'] === 'string' && { $id: raw['$id'] }),
+            ...(typeof raw['title'] === 'string' && { title: raw['title'] }),
             nodes: this.nodes.map(node => node.toCanonicalSchema()),
             relationships: this.relationships.map(relationship => relationship.toCanonicalSchema()),
             controls: this.controls ? this.controls.toCanonicalSchema() : undefined,

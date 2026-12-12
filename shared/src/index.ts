@@ -130,6 +130,13 @@ export {
     type ControlDocumentKind
 } from './hub/document-id-utils.js';
 export {
+    isCalmRef,
+    parseCalmRef,
+    stripCalmRefFragment,
+    validateCalmRefFormat,
+    type ParsedCalmRef,
+} from './hub/calm-ref.js';
+export {
     computeSemVerBump,
     compareSemVer,
     sortSemVer,

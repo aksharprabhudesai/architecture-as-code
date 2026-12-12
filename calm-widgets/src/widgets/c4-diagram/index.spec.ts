@@ -215,4 +215,25 @@ describe('C4DiagramWidget', () => {
         expect(C4DiagramWidget.validateContext(shop.nodes[0])).toBe(false);
         expect(C4DiagramWidget.validateContext(undefined)).toBe(false);
     });
+
+    it('renders a cross-namespace ref-source peer stub as System_Ext when $id is a CALM Hub architecture URL', () => {
+        const statementArch = {
+            $id: 'https://hub.example.com/calm/namespaces/banking.statements/architectures/statement-generator/versions/1.0.0',
+            title: 'Statement Generator',
+            nodes: [
+                node('statement-svc', 'service', 'Statement Service'),
+                {
+                    ...node('accounts-service', 'service', 'Accounts Service', 'Owned by Ref Data'),
+                    'ref-source': 'https://hub.example.com/calm/namespaces/banking.refdata/architectures/account-refdata/versions/1.0.0#accounts-service',
+                },
+            ],
+            relationships: [connects('statement-svc', 'accounts-service', 'Fetches account details', 'HTTPS')],
+        };
+
+        const lines = render(statementArch, { level: 'container' });
+        expect(lines).toContain('    System_Boundary(__c4_implicit_system__, "Statement Generator") {');
+        expect(lines).toContain('        Container(statement_svc, "Statement Service", "service", "")');
+        expect(lines).toContain('    System_Ext(accounts_service, "Accounts Service", "Owned by Ref Data")');
+        expect(lines).toContain('    Rel(statement_svc, accounts_service, "Fetches account details", "HTTPS")');
+    });
 });

@@ -36,8 +36,9 @@ export function setC4Mapping(mapping: ResolvedC4Mapping | undefined): void {
 }
 
 interface ArchitectureLike {
+    $id?: unknown;
     title?: unknown;
-    nodes: { 'unique-id': string; 'node-type': string; name?: string; description?: string; details?: unknown }[];
+    nodes: { 'unique-id': string; 'node-type': string; name?: string; description?: string; 'ref-source'?: string; details?: unknown }[];
     relationships?: C4ArchitectureInput['relationships'];
 }
 
@@ -55,7 +56,8 @@ function toInput(architecture: ArchitectureLike): C4ArchitectureInput {
         if (isArchitecture(detail)) details[node['unique-id']] = toInput(detail);
         return node;
     });
-    const input = {
+    const input: C4ArchitectureInput = {
+        ...(typeof architecture.$id === 'string' && { $id: architecture.$id }),
         title: typeof architecture.title === 'string' ? architecture.title : undefined,
         nodes,
         relationships: architecture.relationships ?? [],

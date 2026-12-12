@@ -33,6 +33,7 @@ export type CalmNodeSchema = {
     'node-type': CalmNodeTypeSchema;
     name: string;
     description: string;
+    'ref-source'?: string;
     details?: CalmNodeDetailsSchema;
     interfaces?: CalmInterfaceSchema[];
     controls?: CalmControlsSchema;

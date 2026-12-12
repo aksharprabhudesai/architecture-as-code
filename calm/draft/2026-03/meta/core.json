@@ -53,6 +53,10 @@
         "description": {
           "type": "string"
         },
+        "ref-source": {
+          "$ref": "#/defs/calm-ref",
+          "description": "Reference to the canonical definition of this node in another architecture. This node is a local stub that carries the fields needed by this document."
+        },
         "details": {
           "type": "object",
           "properties": {
@@ -322,6 +326,16 @@
           "type": "object",
           "additionalProperties": true
         }
+      ]
+    },
+    "calm-ref": {
+      "type": "string",
+      "description": "Reference (<document-reference>#<unique-id>) to an element in another CALM document.",
+      "pattern": "^[^#\\s]+#[^#/\\s][^#\\s]*$",
+      "examples": [
+        "./trading-system.arch.json#web-gui",
+        "trading-system#web-gui",
+        "https://calm.example.com/calm/namespaces/trading/architectures/orders/versions/1.0.0#web-gui"
       ]
     }
   }

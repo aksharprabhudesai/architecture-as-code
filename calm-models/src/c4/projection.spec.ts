@@ -240,6 +240,59 @@ describe('projectC4', () => {
             expect(linked('https://hub.example.com/calm/namespaces/finos%2Ecalmx/architectures/1/versions/1.0.0')).toEqual(['other-team']);
             expect(linked(`../other${hubPath}`)).toEqual(['other-team']);
         });
+
+        it('applies rule E3 to cross-namespace Hub URL and CURIE ref-source stubs without marking local/relative or same-namespace stubs external', () => {
+            const hub = (ns: string) => `https://hub.example.com/calm/namespaces/${ns}/architectures/accounts/versions/1.0.0`;
+            const architecture: C4ArchitectureInput = {
+                $id: 'https://hub.example.com/calm/namespaces/banking.statements/architectures/statement-gen/versions/1.0.0',
+                title: 'Statement Generator',
+                nodes: [
+                    node('statement-svc', 'service'),
+                    { ...node('accounts-hub', 'service'), 'ref-source': `${hub('banking.refdata')}#accounts-service` },
+                    { ...node('accounts-curie', 'service'), 'ref-source': 'banking.refdata:architectures:accounts@1.0.0#accounts-service' },
+                    { ...node('external-ops', 'actor'), 'ref-source': 'banking.refdata:architectures:accounts@1.0.0#ops-actor' },
+                    { ...node('shared-same-ns', 'service'), 'ref-source': `${hub('banking.statements.core')}#helper-service` },
+                    { ...node('shared-same-curie', 'service'), 'ref-source': 'banking.statements:architectures:shared@1.0.0#helper-service' },
+                    { ...node('accounts-local', 'service'), 'ref-source': './account-refdata.arch.json#accounts-service' },
+                    { ...node('accounts-bare', 'service'), 'ref-source': 'account-refdata#accounts-service' },
+                    { ...node('shared-vpc', 'network'), 'ref-source': `${hub('banking.refdata')}#vpc` },
+                ],
+                relationships: [
+                    connects('statement-svc', 'accounts-hub', 'Fetches account details', 'HTTPS'),
+                    connects('statement-svc', 'accounts-curie', 'Fetches via CURIE', 'HTTPS'),
+                    connects('statement-svc', 'accounts-local', 'Fetches local stub', 'HTTPS'),
+                ],
+            };
+
+            const model = projectC4(architecture);
+
+            expect(element(model, 'statement-svc')).toMatchObject({ kind: 'container', external: [] });
+            expect(element(model, 'shared-same-ns')).toMatchObject({ kind: 'container', external: [] });
+            expect(element(model, 'shared-same-curie')).toMatchObject({ kind: 'container', external: [] });
+            expect(element(model, 'accounts-local')).toMatchObject({ kind: 'container', external: [] });
+            expect(element(model, 'accounts-bare')).toMatchObject({ kind: 'container', external: [] });
+            expect(element(model, 'shared-vpc')).toMatchObject({ kind: 'deployment-node', external: [] });
+            expect(element(model, 'accounts-hub')).toMatchObject({ kind: 'software-system', external: ['other-team'] });
+            expect(element(model, 'accounts-hub').notes).toEqual([
+                'Owned by namespace banking.refdata, so it is shown as a software system, not a container',
+            ]);
+            expect(element(model, 'accounts-curie')).toMatchObject({ kind: 'software-system', external: ['other-team'] });
+            expect(element(model, 'external-ops')).toMatchObject({ kind: 'person', external: ['other-team'], notes: [] });
+
+            // Without a CALM Hub namespace on the current architecture, rule E3 does not apply.
+            const withoutSelfNamespace = projectC4({ ...architecture, $id: undefined });
+            expect(element(withoutSelfNamespace, 'accounts-hub')).toMatchObject({ kind: 'container', external: [] });
+
+            const containerView = c4View(model, 'container', C4_IMPLICIT_SYSTEM_ID);
+            expect(containerView.inside.map((e) => e.id).sort()).toEqual([
+                'accounts-bare',
+                'accounts-local',
+                'shared-same-curie',
+                'shared-same-ns',
+                'statement-svc',
+            ]);
+            expect(containerView.outside.map((e) => e.id).sort()).toEqual(['accounts-curie', 'accounts-hub']);
+        });
     });
 
     it('labels relationships, merges duplicates, and drops and reports those of hidden nodes', async () => {

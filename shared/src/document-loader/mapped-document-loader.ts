@@ -5,6 +5,7 @@ import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { SchemaDirectory } from '../schema-directory';
 import path from 'path';
+import { stripCalmRefFragment } from '../hub/calm-ref';
 
 /**
  * A document loader that resolves document references using:
@@ -76,7 +77,8 @@ export class MappedDocumentLoader implements DocumentLoader {
         this.logger.debug(`Attempting to load: ${documentId}`);
 
         // 1. Check URL mapping
-        const mappedPath = this.urlToLocalMap.get(documentId);
+        const baseDocumentId = stripCalmRefFragment(documentId);
+        const mappedPath = this.urlToLocalMap.get(documentId) ?? this.urlToLocalMap.get(baseDocumentId);
         if (mappedPath !== undefined) {
             const absolutePath = this.resolveLocalPath(mappedPath);
 
@@ -136,7 +138,8 @@ export class MappedDocumentLoader implements DocumentLoader {
      */
     resolvePath(reference: string): string | undefined {
         // 1. Check URL mapping
-        const mappedPath = this.urlToLocalMap.get(reference);
+        const baseReference = stripCalmRefFragment(reference);
+        const mappedPath = this.urlToLocalMap.get(reference) ?? this.urlToLocalMap.get(baseReference);
         if (mappedPath !== undefined) {
             return this.resolveLocalPath(mappedPath);
         }
