@@ -1,4 +1,6 @@
 export type CalmCoreCanonicalModel = {
+    $id?: string;
+    title?: string;
     nodes: CalmNodeCanonicalModel[];
     relationships: CalmRelationshipCanonicalModel[];
     metadata?: CalmMetadataCanonicalModel;
@@ -12,6 +14,7 @@ export type CalmNodeCanonicalModel = {
     'node-type': string;
     name: string;
     description: string;
+    'ref-source'?: string;
     details?: CalmCoreCanonicalModel;
     interfaces?: CalmInterfaceCanonicalModel[];
     controls?: CalmControlsCanonicalModel;

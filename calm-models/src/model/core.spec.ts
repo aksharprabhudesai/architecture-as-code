@@ -401,5 +401,15 @@ describe('CalmCore', () => {
         });
     });
 
-
+    it('preserves $id and title in canonical model when present on originalJson', () => {
+        const schema = {
+            $id: 'https://hub.example.com/calm/namespaces/banking/architectures/statements/versions/1.0.0',
+            title: 'Statement Generator',
+            nodes: [],
+            relationships: []
+        } as unknown as CalmCoreSchema;
+        const canonical = CalmCore.fromSchema(schema).toCanonicalSchema();
+        expect(canonical.$id).toBe('https://hub.example.com/calm/namespaces/banking/architectures/statements/versions/1.0.0');
+        expect(canonical.title).toBe('Statement Generator');
+    });
 });

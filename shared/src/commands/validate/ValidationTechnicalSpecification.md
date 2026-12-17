@@ -88,12 +88,14 @@ classDiagram
     class JsonSchemaValidationRule
     class ControlsValidationRule
     class NodeDetailsValidationRule
+    class RefSourceValidationRule
 
     ValidationEngine o-- ValidationRule : registers
     ValidationRule <|.. SpectralValidationRule
     ValidationRule <|.. JsonSchemaValidationRule
     ValidationRule <|.. ControlsValidationRule
     ValidationRule <|.. NodeDetailsValidationRule
+    ValidationRule <|.. RefSourceValidationRule
 ```
 
 ## 4. Context and result types
@@ -111,6 +113,7 @@ classDiagram
         +schemaDirectory?: SchemaDirectory
         +references: CachingTrackingResolver
         +debug: boolean
+        +resolveReferences?: boolean
         +engine: ValidationEngine
     }
     class RuleResult {
@@ -151,9 +154,11 @@ class).
   `interfaceIdExistsOnNode`, `sequenceNumbersAreUnique` are Spectral custom functions over JSONPath.
 - **Model/schema-backed**: reason over the parsed `CalmCore` model or an AJV schema:
   `JsonSchemaValidationRule` (STRUCTURAL, AJV), `ControlsValidationRule` (SEMANTIC, via
-  `iterateControls`), `InterfacesValidationRule` (SEMANTIC, node interfaces) and
-  `NodeDetailsValidationRule` (RECURSIVE, node iteration). Node-details
-  tracks visited references through the `CachingTrackingResolver` on the context. `ModelWalker` is
+  `iterateControls`), `InterfacesValidationRule` (SEMANTIC, node interfaces),
+  `NodeDetailsValidationRule` (RECURSIVE, node iteration), and `RefSourceValidationRule`
+  (RECURSIVE, opt-in via `resolveReferences` for cross-document `ref-source` stubs, stub drift,
+  and cross-document flow transitions). Node-details and ref-source
+  track visited references through the `CachingTrackingResolver` on the context. `ModelWalker` is
   the shared cycle-safe traversal available to model-backed rules.
 
 `NodeDetailsValidationRule.run` builds a child `ValidationContext` (a forked `SchemaDirectory` for

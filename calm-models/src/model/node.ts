@@ -47,6 +47,48 @@ export class CalmNodeDetails implements CalmAdaptable<CalmNodeDetailsSchema, Nul
     }
 }
 
+export class CalmNodeRefSource extends ResolvableAndAdaptable<CalmCoreSchema, CalmNode> {
+    public readonly documentReference: string;
+    public readonly targetUniqueId: string;
+
+    constructor(reference: string, resolvedNode?: CalmNode) {
+        const firstHash = reference.indexOf('#');
+        const hasSingleSeparator =
+            firstHash > 0 &&
+            firstHash === reference.lastIndexOf('#') &&
+            firstHash < reference.length - 1;
+        const rawDoc = hasSingleSeparator ? reference.slice(0, firstHash) : '';
+        const rawTarget = hasSingleSeparator ? reference.slice(firstHash + 1) : '';
+        const isWellFormed = !/\s/.test(rawDoc) && !/\s/.test(rawTarget) && !rawTarget.startsWith('/');
+        const documentReference = isWellFormed ? rawDoc : '';
+        const targetUniqueId = isWellFormed ? rawTarget : '';
+
+        super(
+            reference,
+            (archSchema: CalmCoreSchema) => {
+                const match = (archSchema.nodes ?? []).find(candidate => candidate['unique-id'] === targetUniqueId);
+                if (!match) {
+                    throw new Error(`Referenced node '${targetUniqueId}' was not found in '${documentReference}'`);
+                }
+                return CalmNode.fromSchema(match);
+            },
+            resolvedNode
+        );
+        this.documentReference = documentReference;
+        this.targetUniqueId = targetUniqueId;
+    }
+
+    override async dereference(resolver: (url: string) => Promise<CalmCoreSchema>): Promise<void> {
+        if (!this.isResolved) {
+            if (this.documentReference.length === 0 || this.targetUniqueId.length === 0) {
+                throw new Error(`Invalid calm-ref '${this.reference}': expected '<document-url-or-path>#<unique-id>'`);
+            }
+            const archSchema = await resolver(this.documentReference);
+            await super.dereference(async () => archSchema);
+        }
+    }
+}
+
 export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonicalModel> {
     constructor(
         public originalJson: CalmNodeSchema,
@@ -58,7 +100,8 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
         public interfaces?: CalmInterface[],
         public controls?: CalmControls,
         public metadata?: CalmMetadata,
-        public additionalProperties?: Record<string, unknown>
+        public additionalProperties?: Record<string, unknown>,
+        public refSource?: CalmNodeRefSource
     ) {}
 
     toCanonicalSchema(): CalmNodeCanonicalModel {
@@ -66,7 +109,7 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
             ? this.details.detailedArchitecture.value.toCanonicalSchema()
             : undefined;
 
-        return {
+        const canonical: CalmNodeCanonicalModel = {
             'unique-id': this.uniqueId,
             'node-type': this.nodeType,
             name: this.name,
@@ -77,6 +120,12 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
             metadata: this.metadata ? this.metadata.toCanonicalSchema() : undefined,
             additionalProperties: this.additionalProperties || undefined
         };
+
+        if (this.refSource) {
+            canonical['ref-source'] = this.refSource.reference;
+        }
+
+        return canonical;
     }
 
     static fromSchema(schema: CalmNodeSchema): CalmNode {
@@ -85,6 +134,7 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
             'node-type': nodeType,
             name,
             description,
+            'ref-source': refSource,
             details,
             interfaces,
             controls,
@@ -102,7 +152,8 @@ export class CalmNode implements CalmAdaptable<CalmNodeSchema, CalmNodeCanonical
             interfaces? interfaces.map(CalmInterface.fromSchema) : undefined,
             controls? CalmControls.fromSchema(controls): undefined,
             metadata ? CalmMetadata.fromSchema(metadata) : undefined,
-            Object.keys(additional).length > 0 ? additional : undefined
+            Object.keys(additional).length > 0 ? additional : undefined,
+            refSource ? new CalmNodeRefSource(refSource) : undefined
         );
     }
 

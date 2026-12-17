@@ -8,6 +8,7 @@ import { nodeHasRelationship } from './functions/architecture/node-has-relations
 import { interfaceIdExistsOnNode } from './functions/architecture/interface-id-exists-on-node';
 import { relationshipIdExists } from './functions/architecture/relationship-id-exists';
 import { sequenceNumbersAreUnique } from './functions/architecture/sequence-numbers-are-unique';
+import { validCalmRef } from './functions/architecture/valid-calm-ref';
 
 const architectureRules: RulesetDefinition = {
     rules: {
@@ -171,6 +172,16 @@ const architectureRules: RulesetDefinition = {
             given: '$.flows[*].transitions',
             then: {
                 function: sequenceNumbersAreUnique
+            }
+        },
+
+        'node-ref-source-is-valid-calm-ref': {
+            description: 'Node ref-source must be a valid calm-ref with an explicit version for CALM Hub references',
+            severity: 'error',
+            message: '{{error}}',
+            given: '$.nodes[*].ref-source',
+            then: {
+                function: validCalmRef
             }
         }
     }

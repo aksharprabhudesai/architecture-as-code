@@ -7,9 +7,11 @@ import {
     applyArchitectureOptionsToPattern,
     convertJsonSchemaIssuesToValidationOutputs,
     findLatestCalmCoreSchemaUrl,
+    findLatestCalmStandaloneFlowSchema,
     prettifyJson,
     oneOfDecisionsWithoutOneAnswer
 } from '../validation-helpers.js';
+import { isStandaloneFlowDocument } from '../validate-ref-sources.js';
 import { emptyRuleResult, RuleResult, ValidationContext, ValidationPhase, ValidationRule } from '../validation-rule.js';
 
 /**
@@ -85,16 +87,19 @@ export class JsonSchemaValidationRule implements ValidationRule {
         const architecture = context.architecture!;
         const schemaDirectory = context.schemaDirectory;
 
-        const coreSchemaUrl = schemaDirectory ? findLatestCalmCoreSchemaUrl(schemaDirectory) : undefined;
-        const coreSchema = (schemaDirectory && coreSchemaUrl) ? await schemaDirectory.getSchema(coreSchemaUrl) : undefined;
-        if (!schemaDirectory || !coreSchema) {
+        const standaloneFlow = schemaDirectory && isStandaloneFlowDocument(architecture)
+            ? await findLatestCalmStandaloneFlowSchema(schemaDirectory)
+            : undefined;
+        const targetSchemaUrl = standaloneFlow?.url ?? (schemaDirectory ? findLatestCalmCoreSchemaUrl(schemaDirectory) : undefined);
+        const targetSchema = standaloneFlow?.schema ?? ((schemaDirectory && targetSchemaUrl) ? await schemaDirectory.getSchema(targetSchemaUrl) : undefined);
+        if (!schemaDirectory || !targetSchema) {
             logger.warn('No CALM core schema found in schema directory — skipping JSON schema validation');
             return emptyRuleResult();
         }
 
-        logger.debug(`Validating architecture against CALM core schema: ${coreSchemaUrl}`);
+        logger.debug(`Validating architecture against CALM schema: ${targetSchemaUrl}`);
         try {
-            const jsonSchemaValidator = new JsonSchemaValidator(schemaDirectory, coreSchema, context.debug);
+            const jsonSchemaValidator = new JsonSchemaValidator(schemaDirectory, targetSchema, context.debug);
             await jsonSchemaValidator.initialize();
             const schemaErrors = jsonSchemaValidator.validate(architecture);
             if (schemaErrors.length > 0) {

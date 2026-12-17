@@ -2,6 +2,7 @@ import path from 'path';
 import { mkdir, copyFile, readFile, writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { JSONPath } from 'jsonpath-plus';
+import { isCalmRef } from '@finos/calm-shared';
 import { isNarrativeDocumentType, type CalmDocumentType, type NarrativeDocumentType } from '@finos/calm-models/types';
 import { validateNarrativeDocumentLocation, validateNarrativeNamespace } from './narrative-document';
 import { isNarrativeWorkspaceManifestEntry } from './document-kind';
@@ -12,7 +13,13 @@ export { isNarrativeWorkspaceManifestEntry } from './document-kind';
  * Property names that can contain document references (URLs or paths) in CALM JSON.
  * These are scanned during pull and dependency graph building.
  */
-export const REFERENCE_PROPERTIES = ['$ref', '$schema', 'requirement-url', 'config-url'] as const;
+export const REFERENCE_PROPERTIES = ['$ref', '$schema', 'requirement-url', 'config-url', 'ref-source', 'architecture-url'] as const;
+
+/**
+ * Property names whose string values are cross-document references ONLY when formatted as a
+ * `<document>#<unique-id>` `calm-ref` (bare values without `#` are document-local `unique-id`s).
+ */
+export const CALM_ELEMENT_REF_PROPERTIES = ['relationship-unique-id'] as const;
 
 /**
  * Resolve a manifest entry's stored path to an absolute filesystem path.
@@ -60,6 +67,15 @@ export function extractAllReferences(json: object): string[] {
         for (const v of found) {
             const ref = extractReferenceValue(v);
             if (ref) {
+                allRefs.push(ref);
+            }
+        }
+    }
+    for (const prop of CALM_ELEMENT_REF_PROPERTIES) {
+        const found = JSONPath({ path: `$..['${prop}']`, json });
+        for (const v of found) {
+            const ref = extractReferenceValue(v);
+            if (ref && isCalmRef(ref)) {
                 allRefs.push(ref);
             }
         }

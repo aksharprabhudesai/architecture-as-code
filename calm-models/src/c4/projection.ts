@@ -31,6 +31,7 @@ export interface C4Element {
     parent?: string;
     external: C4ExternalReason[];
     detailedArchitecture?: string;
+    refSource?: string;
     /** Why the shown kind differs from the mapped kind. */
     notes: string[];
 }
@@ -56,12 +57,14 @@ export interface C4Model {
 }
 
 export interface C4ArchitectureInput {
+    $id?: string;
     title?: string;
     nodes?: {
         'unique-id': string;
         'node-type': string;
         name?: string;
         description?: string;
+        'ref-source'?: string;
         details?: { 'detailed-architecture'?: string };
     }[];
     relationships?: {
@@ -160,6 +163,7 @@ export function projectC4(
             parent: parentId,
             external: entry?.external ? ['mapped-external'] : [],
             detailedArchitecture: node.details?.['detailed-architecture'],
+            ...(node['ref-source'] !== undefined && { refSource: node['ref-source'] }),
             notes: [],
         };
         elements.set(id, element);
@@ -220,12 +224,19 @@ export function projectC4(
     }
 
     // E3 runs after every kind is set, so the children of another team's node keep their levels.
-    if (options.namespace) {
+    const selfNamespace =
+        options.namespace ??
+        (architecture.$id ? (hubNamespaceOf(architecture.$id) ?? curieArchitectureNamespaceOf(architecture.$id)) : undefined);
+    if (selfNamespace) {
         for (const element of elements.values()) {
-            const owner = element.detailedArchitecture && hubNamespaceOf(element.detailedArchitecture);
-            if (!owner || isSameOrBelow(owner, options.namespace)) continue;
+            if (LEVEL[element.kind] === undefined && element.kind !== 'person') continue;
+            const refDoc = externalRefSourceDocument(element.refSource, architecture.$id);
+            const refOwner = refDoc ? (hubNamespaceOf(refDoc) ?? curieArchitectureNamespaceOf(refDoc)) : undefined;
+            const detailOwner = options.namespace && element.detailedArchitecture ? hubNamespaceOf(element.detailedArchitecture) : undefined;
+            const owner = [refOwner, detailOwner].find((ns) => ns !== undefined && !isSameOrBelow(ns, selfNamespace));
+            if (!owner) continue;
             element.external.push('other-team');
-            if (element.kind !== 'software-system') {
+            if (LEVEL[element.kind] !== undefined && element.kind !== 'software-system') {
                 element.notes.push(`Owned by namespace ${owner}, so it is shown as a software system, not a ${element.kind}`);
                 element.kind = 'software-system';
             }
@@ -283,7 +294,23 @@ function hubNamespaceOf(reference: string): string | undefined {
 
 /** The namespace grammar of CALM Hub (`ResourceValidationConstants.NAMESPACE_REGEX`). */
 const HUB_NAMESPACE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*$/;
+const ARCHITECTURE_CURIE = /^([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*):architectures:[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?:@[A-Za-z0-9.-]+)?$/;
+
+function curieArchitectureNamespaceOf(reference: string): string | undefined {
+    if (/^urn:/i.test(reference)) return undefined;
+    return ARCHITECTURE_CURIE.exec(reference)?.[1];
+}
 
 function isSameOrBelow(namespace: string, ancestor: string): boolean {
     return namespace === ancestor || namespace.startsWith(`${ancestor}.`);
+}
+
+function externalRefSourceDocument(refSource: string | undefined, selfId: string | undefined): string | undefined {
+    if (typeof refSource !== 'string') return undefined;
+    const hash = refSource.indexOf('#');
+    if (hash <= 0 || hash !== refSource.lastIndexOf('#') || hash === refSource.length - 1) return undefined;
+    const doc = refSource.slice(0, hash);
+    const target = refSource.slice(hash + 1);
+    if (/\s/.test(doc) || /\s/.test(target) || target.startsWith('/')) return undefined;
+    return doc !== selfId ? doc : undefined;
 }

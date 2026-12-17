@@ -209,6 +209,20 @@ describe('MappedDocumentLoader', () => {
             expect(result).toBe('/project/local/schema.json');
         });
 
+        it('strips a #<unique-id> fragment when loading a mapped URL', async () => {
+            vol.fromJSON({
+                '/project/standards/schema1.json': JSON.stringify(exampleSchema1)
+            });
+            const urlMap = new Map([
+                ['https://mapped.example.com/schema1.json', 'standards/schema1.json']
+            ]);
+            const loader = new MappedDocumentLoader(urlMap, '/project', false);
+
+            await expect(
+                loader.loadMissingDocument('https://mapped.example.com/schema1.json#accounts-service', 'architecture')
+            ).resolves.toEqual(exampleSchema1);
+        });
+
         it('should return undefined if mapping not found', () => {
             const urlMap = new Map();
             const loader = new MappedDocumentLoader(urlMap, '/project', false);

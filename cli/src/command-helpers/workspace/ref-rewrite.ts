@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
-import { REFERENCE_PROPERTIES, WorkspaceManifest, resolveFilePath } from './bundle';
-import { initLogger, isSnapshotVersion, Logger } from '@finos/calm-shared';
+import { CALM_ELEMENT_REF_PROPERTIES, REFERENCE_PROPERTIES, WorkspaceManifest, resolveFilePath } from './bundle';
+import { initLogger, isCalmRef, isSnapshotVersion, Logger } from '@finos/calm-shared';
 import { getJsonReferenceWorkspaceManifest } from './document-kind';
 
 const logger: Logger = initLogger(false, 'workspace');
@@ -211,6 +211,10 @@ export function replaceRefsInObject(
         for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
             if ((REFERENCE_PROPERTIES as readonly string[]).includes(key)) {
                 result[key] = replaceRefValue(value, rules, replacements);
+            } else if ((CALM_ELEMENT_REF_PROPERTIES as readonly string[]).includes(key)) {
+                result[key] = typeof value === 'string' && isCalmRef(value)
+                    ? replaceRefValue(value, rules, replacements)
+                    : value;
             } else {
                 result[key] = replaceRefsInObject(value, rules, replacements);
             }

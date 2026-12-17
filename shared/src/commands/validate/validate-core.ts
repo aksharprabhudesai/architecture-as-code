@@ -35,19 +35,35 @@ function assertSchemaDirectory(schemaDirectory: SchemaDirectory | undefined): as
  * @param debug Whether to log at debug level
  * @returns Validation report
  */
+export interface ValidateExecutionOptions {
+    /**
+     * When true, resolves cross-document `calm-ref` element references (`nodes[*].ref-source`
+     * and `flows[*].transitions[*].relationship-unique-id`, plus standalone `flow.json` documents)
+     * and verifies target existence and stub consistency.
+     */
+    resolveReferences?: boolean;
+    /**
+     * Optional resolver anchored at the architecture's directory when both `-p` and `-a` are in
+     * different directories, so relative `calm-ref`s resolve against the architecture directory
+     * without changing `schemaDirectory`'s pattern `basePath`.
+     */
+    referenceResolver?: CalmReferenceResolver;
+}
+
 export async function validate(
     architecture: object | undefined,
     patternOrSchema: object | undefined,
     timeline: object | undefined,
     schemaDirectory?: SchemaDirectory,
     debug: boolean = false,
-    additionalResolver?: CalmReferenceResolver
+    additionalResolver?: CalmReferenceResolver,
+    options?: ValidateExecutionOptions
 ): Promise<ValidationOutcome> {
     logger = initLogger(debug, 'calm-validate');
 
     try {
         const engine = createDefaultValidationEngine();
-        const context = buildValidationContext(architecture, patternOrSchema, timeline, schemaDirectory, debug, engine, additionalResolver);
+        const context = buildValidationContext(architecture, patternOrSchema, timeline, schemaDirectory, debug, engine, additionalResolver, options);
         return await engine.validate(context);
     } catch (error) {
         logger.error('An error occurred:' + error);
@@ -66,14 +82,28 @@ function buildValidationContext(
     schemaDirectory: SchemaDirectory | undefined,
     debug: boolean,
     engine: ValidationEngine,
-    additionalResolver?: CalmReferenceResolver
+    additionalResolver?: CalmReferenceResolver,
+    options?: ValidateExecutionOptions
 ): ValidationContext {
     const schemaResolver = new SchemaDirectoryReferenceResolver(schemaDirectory);
     const baseResolver: CalmReferenceResolver = additionalResolver
         ? new ChainReferenceResolver([additionalResolver, schemaResolver])
         : schemaResolver;
     const references = new CachingTrackingResolver(baseResolver);
-    const base = { references, debug, engine };
+    const refSourceReferences = options?.referenceResolver
+        ? new CachingTrackingResolver(
+            additionalResolver
+                ? new ChainReferenceResolver([additionalResolver, options.referenceResolver, schemaResolver])
+                : new ChainReferenceResolver([options.referenceResolver, schemaResolver])
+        )
+        : undefined;
+    const base = {
+        references,
+        ...(refSourceReferences && { refSourceReferences }),
+        debug,
+        resolveReferences: Boolean(options?.resolveReferences),
+        engine
+    };
 
     if (timeline) {
         if (architecture) {

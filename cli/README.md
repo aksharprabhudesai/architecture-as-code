@@ -138,6 +138,7 @@ Options:
   -c, --calm-hub-url <url>      URL to CalmHub to use when loading documents.
   --assets-path <path>          Local path to CALM assets directory for resolving CURIEs without a Hub
   -u, --url-to-local-file-mapping <path>  Path to mapping file which maps URLs to local paths
+  --resolve-references          Resolve cross-document calm-ref element references and verify target existence and stub consistency.
   --strict                  When run in strict mode, the CLI will fail if any warnings are reported. (default: false)
   -f, --format <format>         The format of the output (choices: "json", "junit", "pretty", default: "json")
   -o, --output <file>           Path location at which to output the generated file.

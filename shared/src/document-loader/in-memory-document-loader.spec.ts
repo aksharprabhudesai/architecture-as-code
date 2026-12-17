@@ -18,6 +18,7 @@ describe('InMemoryDocumentLoader', () => {
     it('serves documents by id regardless of type', async () => {
         const loader = new InMemoryDocumentLoader({ 'https://x/arch.json': ARCH });
         await expect(loader.loadMissingDocument('https://x/arch.json', 'architecture')).resolves.toBe(ARCH);
+        await expect(loader.loadMissingDocument('https://x/arch.json#accounts-service', 'architecture')).resolves.toBe(ARCH);
     });
 
     it('throws a recoverable OPERATION_NOT_IMPLEMENTED error for unknown ids', async () => {
