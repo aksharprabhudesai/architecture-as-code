@@ -582,4 +582,278 @@ describe('validateNodeDetails', () => {
             expect.any(CachingTrackingResolver)
         );
     });
+
+    describe('cross-architecture #<unique-id> stubs and deep validation (Issue 27 Option 1)', () => {
+        const tradingDoc = {
+            nodes: [
+                {
+                    'unique-id': 'web-gui',
+                    'node-type': 'webclient',
+                    name: 'Web GUI',
+                    description: 'Canonical Web GUI'
+                },
+                {
+                    'unique-id': 'order-api',
+                    'node-type': 'service',
+                    name: 'Order API',
+                    description: 'Canonical Order API'
+                }
+            ],
+            relationships: [
+                {
+                    'unique-id': 'web-to-order',
+                    description: 'Web GUI calls Order API',
+                    'relationship-type': {
+                        connects: {
+                            source: { node: 'web-gui' },
+                            destination: { node: 'order-api' }
+                        }
+                    }
+                }
+            ]
+        };
+
+        const refdataDoc = {
+            nodes: [
+                {
+                    'unique-id': 'accounts-service',
+                    'node-type': 'service',
+                    name: 'Accounts Service',
+                    description: 'Canonical Accounts Service',
+                    interfaces: [
+                        {
+                            'unique-id': 'accounts-https',
+                            'definition-url': 'https://calm.finos.org/interfaces/https.json',
+                            config: { host: 'accounts.internal', port: 8443 }
+                        }
+                    ]
+                }
+            ],
+            relationships: []
+        };
+
+        it('keeps #<unique-id> stubs opaque by default without loading external documents (Use Case 5)', async () => {
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'webclient',
+                        name: 'Web GUI Stub',
+                        description: 'Stub',
+                        details: { 'detailed-architecture': './trading-system.arch.json#web-gui' }
+                    }
+                ],
+                relationships: []
+            };
+            const loadDocument = vi.fn().mockRejectedValue(new Error('ENOENT'));
+            const schemaDir = makeSchemaDirectory({ loadDocument });
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir));
+            expect(result.hasErrors).toBe(false);
+            expect(result.jsonSchemaOutputs).toEqual([]);
+            expect(loadDocument).not.toHaveBeenCalled();
+        });
+
+        it('rejects unversioned CALM Hub #<unique-id> references even in default opaque mode (#2682)', async () => {
+            const unversionedRef = 'https://hub.example.com/calm/namespaces/traderx/architectures/trading-system#web-gui';
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'webclient',
+                        name: 'Web GUI Stub',
+                        description: 'Stub',
+                        details: { 'detailed-architecture': unversionedRef }
+                    }
+                ],
+                relationships: []
+            };
+            const schemaDir = makeSchemaDirectory();
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir));
+            expect(result.hasErrors).toBe(true);
+            expect(result.jsonSchemaOutputs.map(o => ({ code: o.code, path: o.path, message: o.message }))).toEqual([
+                {
+                    code: 'node-details-validation',
+                    path: '/nodes/0/details/detailed-architecture',
+                    message: `CALM Hub reference '${unversionedRef}' must include an explicit '/versions/<version>' segment.`
+                }
+            ]);
+        });
+
+        it('rejects malformed #<unique-id> syntax with an exact message', async () => {
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'webclient',
+                        name: 'Web GUI Stub',
+                        description: 'Stub',
+                        details: { 'detailed-architecture': './trading-system.arch.json#' }
+                    }
+                ],
+                relationships: []
+            };
+            const schemaDir = makeSchemaDirectory();
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir));
+            expect(result.hasErrors).toBe(true);
+            expect(result.jsonSchemaOutputs.map(o => ({ code: o.code, path: o.path, message: o.message }))).toEqual([
+                {
+                    code: 'node-details-validation',
+                    path: '/nodes/0/details/detailed-architecture',
+                    message: 'Invalid detailed-architecture reference \'./trading-system.arch.json#\': expected \'<document>\' or \'<document>#<unique-id>\'.'
+                }
+            ]);
+        });
+
+        it('resolves target architectures once and validates stubs + flow transitions when deep is true', async () => {
+            const docs: Record<string, object> = {
+                './trading-system.arch.json': tradingDoc,
+                './refdata-system.arch.json': refdataDoc
+            };
+            const loadDocument = vi.fn().mockImplementation((url: string) => Promise.resolve(docs[url]));
+            const schemaDir = makeSchemaDirectory({ loadDocument });
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'webclient',
+                        name: 'Web GUI Stub',
+                        description: 'Stub',
+                        details: { 'detailed-architecture': './trading-system.arch.json#web-gui' }
+                    },
+                    {
+                        'unique-id': 'accounts-service',
+                        'node-type': 'service',
+                        name: 'Accounts Service Stub',
+                        description: 'Stub with interface stub',
+                        interfaces: [{ 'unique-id': 'accounts-https' }],
+                        details: { 'detailed-architecture': './refdata-system.arch.json#accounts-service' }
+                    }
+                ],
+                relationships: [],
+                flows: [
+                    {
+                        'unique-id': 'order-lookup-flow',
+                        name: 'Order Lookup Flow',
+                        description: 'Cross-architecture flow',
+                        transitions: [
+                            {
+                                'relationship-unique-id': './trading-system.arch.json#web-to-order',
+                                'sequence-number': 1,
+                                description: 'Web GUI calls Order API'
+                            }
+                        ]
+                    }
+                ]
+            };
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir), true);
+            expect(result.hasErrors).toBe(false);
+            expect(result.jsonSchemaOutputs).toEqual([]);
+            expect(loadDocument).toHaveBeenCalledTimes(2);
+            expect(loadDocument).toHaveBeenCalledWith('./trading-system.arch.json', 'architecture');
+            expect(loadDocument).toHaveBeenCalledWith('./refdata-system.arch.json', 'architecture');
+        });
+
+        it('validates every #<unique-id> stub even when two stubs share the same target document', async () => {
+            const loadDocument = vi.fn().mockResolvedValue(tradingDoc);
+            const schemaDir = makeSchemaDirectory({ loadDocument });
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'webclient',
+                        name: 'Valid Stub',
+                        description: 'Valid',
+                        details: { 'detailed-architecture': './trading-system.arch.json#web-gui' }
+                    },
+                    {
+                        'unique-id': 'missing-stub',
+                        'node-type': 'service',
+                        name: 'Broken Stub',
+                        description: 'Points to missing node in same doc',
+                        details: { 'detailed-architecture': './trading-system.arch.json#does-not-exist' }
+                    }
+                ],
+                relationships: []
+            };
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir), true);
+            expect(loadDocument).toHaveBeenCalledOnce();
+            expect(noop).toHaveBeenCalledOnce();
+            expect(result.hasErrors).toBe(true);
+            expect(result.jsonSchemaOutputs.map(o => ({ code: o.code, path: o.path, message: o.message }))).toEqual([
+                {
+                    code: 'node-details-validation',
+                    path: '/nodes/1/details/detailed-architecture',
+                    message: 'Referenced node \'does-not-exist\' was not found in detailed-architecture \'./trading-system.arch.json\'.'
+                }
+            ]);
+        });
+
+        it('detects node-type drift, stub interface drift, and missing cross-document flow relationships in deep mode', async () => {
+            const docs: Record<string, object> = {
+                './trading-system.arch.json': tradingDoc,
+                './refdata-system.arch.json': refdataDoc
+            };
+            const loadDocument = vi.fn().mockImplementation((url: string) => Promise.resolve(docs[url]));
+            const schemaDir = makeSchemaDirectory({ loadDocument });
+            const arch = {
+                nodes: [
+                    {
+                        'unique-id': 'web-gui',
+                        'node-type': 'service',
+                        name: 'Drifted Web GUI Stub',
+                        description: 'Wrong node-type',
+                        details: { 'detailed-architecture': './trading-system.arch.json#web-gui' }
+                    },
+                    {
+                        'unique-id': 'accounts-service',
+                        'node-type': 'service',
+                        name: 'Drifted Accounts Stub',
+                        description: 'Wrong interface stub id',
+                        interfaces: [{ 'unique-id': 'stale-grpc-port' }],
+                        details: { 'detailed-architecture': './refdata-system.arch.json#accounts-service' }
+                    }
+                ],
+                relationships: [],
+                flows: [
+                    {
+                        'unique-id': 'broken-flow',
+                        name: 'Broken Flow',
+                        description: 'References missing relationship',
+                        transitions: [
+                            {
+                                'relationship-unique-id': './trading-system.arch.json#missing-rel',
+                                'sequence-number': 1,
+                                description: 'Missing transition'
+                            }
+                        ]
+                    }
+                ]
+            };
+
+            const result = await validateNodeDetails(arch, schemaDir, false, noop, makeResolver(schemaDir), true);
+            expect(result.hasErrors).toBe(true);
+            expect(result.jsonSchemaOutputs.map(o => ({ code: o.code, path: o.path, message: o.message }))).toEqual([
+                {
+                    code: 'node-details-stub-drift',
+                    path: '/nodes/0/node-type',
+                    message: 'Stub node \'web-gui\' has node-type \'service\', which does not match canonical node \'web-gui\' node-type \'webclient\' in \'./trading-system.arch.json\'.'
+                },
+                {
+                    code: 'node-details-stub-drift',
+                    path: '/nodes/1/interfaces/0/unique-id',
+                    message: 'Stub node \'accounts-service\' declares interface \'stale-grpc-port\', which does not exist on canonical node \'accounts-service\' in \'./refdata-system.arch.json\'.'
+                },
+                {
+                    code: 'flow-reference-validation',
+                    path: '/flows/0/transitions/0/relationship-unique-id',
+                    message: 'Referenced relationship \'missing-rel\' was not found in architecture \'./trading-system.arch.json\'.'
+                }
+            ]);
+        });
+    });
 });

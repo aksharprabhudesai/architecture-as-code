@@ -13,9 +13,10 @@ export function withDetailedArchitectures(
 ): C4ArchitectureInput {
     const nodes = [...(architecture.nodes ?? [])];
     const relationships = [...(architecture.relationships ?? [])];
-    const known = new Set(nodes.map((node) => node['unique-id']));
+    const nodesById = new Map(nodes.map((node) => [node['unique-id'], node]));
     for (const [parent, child] of Object.entries(details)) {
-        if (!known.has(parent)) continue;
+        const parentNode = nodesById.get(parent);
+        if (!parentNode || parentNode.details?.['detailed-architecture']?.includes('#')) continue;
         const prefix = (id: string) => `${parent}/${id}`;
         const childNodes = child.nodes ?? [];
         // Only the top of the child's own hierarchy goes under the parent, so its composed-of levels stay.

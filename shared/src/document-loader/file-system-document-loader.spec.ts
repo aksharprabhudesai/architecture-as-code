@@ -168,4 +168,19 @@ describe('file-system-document-loader', () => {
             expect(isLocalPath('calm:/namespaces/x')).toBe(false);
         });
     });
+
+    it('strips #<unique-id> fragment when resolving and loading relative local files', async () => {
+        const loader = new FileSystemDocumentLoader(['test_fixtures'], false, '/project');
+        const tradingArch = {
+            nodes: [{ 'unique-id': 'web-gui', 'node-type': 'webclient', name: 'Web GUI', description: 'UI' }],
+            relationships: []
+        };
+        vol.fromJSON({
+            '/project/trading-system.arch.json': JSON.stringify(tradingArch)
+        });
+
+        expect(loader.resolvePath('./trading-system.arch.json#web-gui')).toMatch(/trading-system\.arch\.json$/);
+        const loaded = await loader.loadMissingDocument('./trading-system.arch.json#web-gui', 'architecture');
+        expect(loaded).toEqual(tradingArch);
+    });
 });

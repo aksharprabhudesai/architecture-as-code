@@ -1,3 +1,4 @@
+import { parseDocumentReference } from '@finos/calm-models/model';
 import { isValidResourceType, ResourceType } from './resource-types.js';
 
 // Namespace documents: namespace-scoped
@@ -102,6 +103,32 @@ export function resourceTypeFromDocumentId(id: string): ResourceType | undefined
     } catch {
         return undefined;
     }
+}
+
+/**
+ * Returns true if the fragment-stripped reference targets a CALM Hub namespace or domain
+ * resource URL or root-relative Hub path (`/calm/namespaces/...` or `/calm/domains/...`).
+ */
+export function isCalmHubDocumentUrl(documentRef: string): boolean {
+    if (documentRef.startsWith('/calm/namespaces/') || documentRef.startsWith('/calm/domains/')) {
+        return true;
+    }
+    if (documentRef.startsWith('http://') || documentRef.startsWith('https://')) {
+        return documentRef.includes('/calm/namespaces/') || documentRef.includes('/calm/domains/');
+    }
+    return false;
+}
+
+/**
+ * Returns true unless `reference` targets a CALM Hub resource URL or path without a conformant
+ * explicit `/versions/{version}` segment. Any `#<fragment>` is stripped before validation.
+ */
+export function isValidCalmHubReference(reference: string): boolean {
+    const { documentReference } = parseDocumentReference(reference);
+    if (!isCalmHubDocumentUrl(documentReference)) {
+        return true;
+    }
+    return isConformantDocumentId(documentReference);
 }
 
 /** Returns true if the given string is a control requirement or configuration `$id`. */

@@ -76,6 +76,7 @@ const OPTION_CHOICES_OPTION = '--option-choices <choices>';
 
 // Validate command options
 const FORMAT_OPTION = '-f, --format <format>';
+const DEEP_OPTION = '--deep';
 const STRICT_OPTION = '--strict';
 const ASSETS_PATH_OPTION = '--assets-path <path>';
 
@@ -149,6 +150,7 @@ Validation requires:
         .option(CALMHUB_URL_OPTION, 'URL to CALMHub instance')
         .option(ASSETS_PATH_OPTION, 'Local path to CALM assets directory for resolving CURIEs without a Hub')
         .option(URL_MAPPING_OPTION, 'Path to mapping file which maps URLs to local paths')
+        .option(DEEP_OPTION, 'Resolve and validate cross-architecture references and stub consistency.', false)
         .option(STRICT_OPTION, 'When run in strict mode, the CLI will fail if any warnings are reported.', false)
         .addOption(
             new Option(FORMAT_OPTION, 'The format of the output')
@@ -168,6 +170,7 @@ Validation requires:
                 calmHubUrl: options.calmHubUrl,
                 assetsPath: options.assetsPath,
                 urlToLocalFileMapping: options.urlToLocalFileMapping,
+                deep: !!options.deep,
                 verbose: !!options.verbose,
                 strict: options.strict,
                 outputFormat: options.format,

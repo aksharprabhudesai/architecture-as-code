@@ -35,19 +35,28 @@ function assertSchemaDirectory(schemaDirectory: SchemaDirectory | undefined): as
  * @param debug Whether to log at debug level
  * @returns Validation report
  */
+export interface ValidateRunOptions {
+    /**
+     * When true, resolve cross-architecture `#<unique-id>` node stubs and flow relationship
+     * references and check target existence and stub consistency.
+     */
+    deep?: boolean;
+}
+
 export async function validate(
     architecture: object | undefined,
     patternOrSchema: object | undefined,
     timeline: object | undefined,
     schemaDirectory?: SchemaDirectory,
     debug: boolean = false,
-    additionalResolver?: CalmReferenceResolver
+    additionalResolver?: CalmReferenceResolver,
+    options?: ValidateRunOptions
 ): Promise<ValidationOutcome> {
     logger = initLogger(debug, 'calm-validate');
 
     try {
         const engine = createDefaultValidationEngine();
-        const context = buildValidationContext(architecture, patternOrSchema, timeline, schemaDirectory, debug, engine, additionalResolver);
+        const context = buildValidationContext(architecture, patternOrSchema, timeline, schemaDirectory, debug, engine, additionalResolver, options);
         return await engine.validate(context);
     } catch (error) {
         logger.error('An error occurred:' + error);
@@ -66,14 +75,15 @@ function buildValidationContext(
     schemaDirectory: SchemaDirectory | undefined,
     debug: boolean,
     engine: ValidationEngine,
-    additionalResolver?: CalmReferenceResolver
+    additionalResolver?: CalmReferenceResolver,
+    options?: ValidateRunOptions
 ): ValidationContext {
     const schemaResolver = new SchemaDirectoryReferenceResolver(schemaDirectory);
     const baseResolver: CalmReferenceResolver = additionalResolver
         ? new ChainReferenceResolver([additionalResolver, schemaResolver])
         : schemaResolver;
     const references = new CachingTrackingResolver(baseResolver);
-    const base = { references, debug, engine };
+    const base = { references, debug, deep: options?.deep, engine };
 
     if (timeline) {
         if (architecture) {

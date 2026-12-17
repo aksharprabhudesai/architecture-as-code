@@ -17,7 +17,9 @@ import {
     namespaceFromDocumentId,
     isControlDocumentId,
     normalizeBaseUrl,
-    hasExpectedBaseUrl
+    hasExpectedBaseUrl,
+    isCalmHubDocumentUrl,
+    isValidCalmHubReference
 } from './document-id-utils';
 import { ResourceType } from './resource-types';
 
@@ -545,6 +547,32 @@ describe('Document ID Utils', () => {
 
         it('does not normalise the document base URL, as CalmHub requires an exact match', () => {
             expect(hasExpectedBaseUrl({ baseUrl: 'https://hub.example.com/' }, 'https://hub.example.com')).toBe(false);
+        });
+    });
+
+    describe('isCalmHubDocumentUrl and isValidCalmHubReference', () => {
+        it('detects full and root-relative CALM Hub namespace and domain URLs', () => {
+            expect(isCalmHubDocumentUrl('https://hub.example.com/calm/namespaces/traderx/architectures/trading/versions/1.0.0')).toBe(true);
+            expect(isCalmHubDocumentUrl('/calm/namespaces/traderx/architectures/trading')).toBe(true);
+            expect(isCalmHubDocumentUrl('https://hub.example.com/calm/domains/sec/controls/tls/requirement/versions/1.0.0')).toBe(true);
+            expect(isCalmHubDocumentUrl('./trading-system.arch.json')).toBe(false);
+            expect(isCalmHubDocumentUrl('https://calm.finos.org/draft/2026-03/meta/core.json')).toBe(false);
+        });
+
+        it('accepts versioned CALM Hub references with or without #<unique-id> fragment', () => {
+            expect(isValidCalmHubReference('https://hub.example.com/calm/namespaces/traderx/architectures/trading/versions/1.2.0#web-gui')).toBe(true);
+            expect(isValidCalmHubReference('/calm/namespaces/traderx/architectures/trading/versions/1.2.0#web-gui')).toBe(true);
+            expect(isValidCalmHubReference('https://hub.example.com/calm/namespaces/traderx/architectures/trading/versions/1.2.0')).toBe(true);
+            expect(isValidCalmHubReference('./trading-system.arch.json#web-gui')).toBe(true);
+            expect(isValidCalmHubReference('trading-system#web-gui')).toBe(true);
+        });
+
+        it('rejects unversioned or malformed CALM Hub references (#2682)', () => {
+            expect(isValidCalmHubReference('https://hub.example.com/calm/namespaces/traderx/architectures/trading#web-gui')).toBe(false);
+            expect(isValidCalmHubReference('/calm/namespaces/traderx/architectures/trading#web-gui')).toBe(false);
+            expect(isValidCalmHubReference('https://hub.example.com/calm/namespaces/traderx/architectures/trading')).toBe(false);
+            expect(isValidCalmHubReference('https://hub.example.com/calm/namespaces/traderx/architectures/trading/versions/#web-gui')).toBe(false);
+            expect(isValidCalmHubReference('https://hub.example.com/calm/domains/sec/controls/tls/requirement#req-1')).toBe(false);
         });
     });
 });

@@ -32,16 +32,26 @@ export class NodeDetailsValidationRule implements ValidationRule {
                 schemaDirectory: dir,
                 references,
                 debug: dbg,
+                deep: context.deep,
                 engine: context.engine
             });
 
-        const result = await validateNodeDetails(
-            context.architecture!,
-            context.schemaDirectory!,
-            context.debug,
-            recursiveValidator,
-            context.references
-        );
+        const result = context.deep !== undefined
+            ? await validateNodeDetails(
+                context.architecture!,
+                context.schemaDirectory!,
+                context.debug,
+                recursiveValidator,
+                context.references,
+                context.deep
+            )
+            : await validateNodeDetails(
+                context.architecture!,
+                context.schemaDirectory!,
+                context.debug,
+                recursiveValidator,
+                context.references
+            );
 
         return {
             jsonSchemaOutputs: result.jsonSchemaOutputs,

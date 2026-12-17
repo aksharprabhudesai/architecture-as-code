@@ -1,5 +1,6 @@
 import { DocumentLoader, DocumentLoadError } from '../document-loader/document-loader.js';
 import { SchemaDirectory } from '../schema-directory.js';
+import { parseDocumentReference } from '@finos/calm-models/model';
 import type { CalmDocumentType } from '@finos/calm-models/types';
 
 /**
@@ -26,6 +27,10 @@ export class InMemoryDocumentLoader implements DocumentLoader {
     async loadMissingDocument(documentId: string, type: CalmDocumentType): Promise<object> {
         if (documentId in this.docs) {
             return this.docs[documentId];
+        }
+        const { documentReference } = parseDocumentReference(documentId);
+        if (documentReference.length > 0 && documentReference in this.docs) {
+            return this.docs[documentReference];
         }
         if (this.fallback) {
             return this.fallback.loadMissingDocument(documentId, type);

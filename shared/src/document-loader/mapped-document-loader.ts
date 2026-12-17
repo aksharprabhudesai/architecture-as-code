@@ -1,4 +1,5 @@
 import { DocumentLoader, DocumentLoadError } from './document-loader';
+import { parseDocumentReference } from '@finos/calm-models/model';
 import type { CalmDocumentType } from '@finos/calm-models/types';
 import { initLogger, Logger } from '../logger';
 import { readFile } from 'fs/promises';
@@ -75,8 +76,8 @@ export class MappedDocumentLoader implements DocumentLoader {
     async loadMissingDocument(documentId: string, _type: CalmDocumentType): Promise<object> {
         this.logger.debug(`Attempting to load: ${documentId}`);
 
-        // 1. Check URL mapping
-        const mappedPath = this.urlToLocalMap.get(documentId);
+        // 1. Check URL mapping (exact first, then fragment-stripped document base)
+        const mappedPath = this.findMappedPath(documentId);
         if (mappedPath !== undefined) {
             const absolutePath = this.resolveLocalPath(mappedPath);
 
@@ -130,13 +131,22 @@ export class MappedDocumentLoader implements DocumentLoader {
             });
         }
     }
+    private findMappedPath(reference: string): string | undefined {
+        const exact = this.urlToLocalMap.get(reference);
+        if (exact !== undefined) {
+            return exact;
+        }
+        const { documentReference } = parseDocumentReference(reference);
+        return documentReference.length > 0 ? this.urlToLocalMap.get(documentReference) : undefined;
+    }
+
     /**
      * Public method to resolve a reference to a local absolute path.
      * Reuse the logic from loadMissingDocument but return the path instead of loading.
      */
     resolvePath(reference: string): string | undefined {
         // 1. Check URL mapping
-        const mappedPath = this.urlToLocalMap.get(reference);
+        const mappedPath = this.findMappedPath(reference);
         if (mappedPath !== undefined) {
             return this.resolveLocalPath(mappedPath);
         }

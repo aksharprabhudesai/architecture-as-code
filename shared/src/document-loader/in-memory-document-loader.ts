@@ -1,6 +1,7 @@
 import type { SchemaDirectory } from '../schema-directory.js';
 import { DocumentLoader, DocumentLoadError } from './document-loader.js';
 import { initLogger, Logger } from '../logger.js';
+import { parseDocumentReference } from '@finos/calm-models/model';
 import type { CalmDocumentType } from '@finos/calm-models/types';
 
 /**
@@ -37,6 +38,10 @@ export class InMemoryDocumentLoader implements DocumentLoader {
     async loadMissingDocument(documentId: string, type: CalmDocumentType): Promise<object> {
         if (Object.prototype.hasOwnProperty.call(this.documents, documentId)) {
             return this.documents[documentId];
+        }
+        const { documentReference } = parseDocumentReference(documentId);
+        if (documentReference.length > 0 && Object.prototype.hasOwnProperty.call(this.documents, documentReference)) {
+            return this.documents[documentReference];
         }
         const message = `Document with id [${documentId}] and type [${type}] is not present in the in-memory document store.`;
         this.logger.debug(message);

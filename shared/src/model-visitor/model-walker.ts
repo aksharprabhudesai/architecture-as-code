@@ -65,12 +65,13 @@ export class ModelWalker {
 
         if (isResolvable(obj)) {
             const ref = obj.reference;
-            if (ref && activeRefs.has(ref)) {
+            const targetRef = obj.documentReference || ref;
+            if (targetRef && activeRefs.has(targetRef)) {
                 return;
             }
-            const nextActive = ref ? new Set(activeRefs).add(ref) : activeRefs;
+            const nextActive = targetRef ? new Set(activeRefs).add(targetRef) : activeRefs;
             try {
-                if (!obj.isResolved && ref && this.resolver.canResolve(ref)) {
+                if (!obj.isResolved && ref && (this.resolver.canResolve(ref) || this.resolver.canResolve(targetRef))) {
                     await obj.dereference(this.resolver.resolve.bind(this.resolver));
                 }
                 await this.hook?.onResolvable(obj, path);

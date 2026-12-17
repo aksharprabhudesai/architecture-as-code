@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { parseDocumentReference } from '@finos/calm-models/model';
 import { initLogger, Logger } from '../logger.js';
 import type { DocumentLoader } from '../document-loader/document-loader.js';
 import { DirectUrlDocumentLoader } from '../document-loader/direct-url-document-loader.js';
@@ -20,18 +21,20 @@ export class FileReferenceResolver implements CalmReferenceResolver {
     }
 
     canResolve(ref: string): boolean {
-        return fs.existsSync(ref);
+        const target = parseDocumentReference(ref).documentReference || ref;
+        return fs.existsSync(target);
     }
 
     async resolve(ref: string): Promise<unknown> {
         const logger = FileReferenceResolver.logger;
-        logger.info(`Resolving reference: ${ref}`);
+        const target = parseDocumentReference(ref).documentReference || ref;
+        logger.info(`Resolving reference: ${target}`);
 
-        if (!fs.existsSync(ref)) {
-            throw new Error(`File not found: ${ref}`);
+        if (!fs.existsSync(target)) {
+            throw new Error(`File not found: ${target}`);
         }
 
-        return JSON.parse(fs.readFileSync(ref, 'utf-8'));
+        return JSON.parse(fs.readFileSync(target, 'utf-8'));
     }
 }
 
@@ -43,14 +46,22 @@ export class InMemoryResolver implements CalmReferenceResolver {
     }
 
     canResolve(ref: string): boolean {
-        return ref in this.data;
+        if (ref in this.data) {
+            return true;
+        }
+        const { documentReference } = parseDocumentReference(ref);
+        return documentReference.length > 0 && documentReference in this.data;
     }
 
     async resolve(ref: string): Promise<unknown> {
-        if (!this.data[ref]) {
-            throw new Error(`Mocked reference not found: ${ref}`);
+        if (this.data[ref]) {
+            return this.data[ref];
         }
-        return this.data[ref];
+        const { documentReference } = parseDocumentReference(ref);
+        if (documentReference.length > 0 && this.data[documentReference]) {
+            return this.data[documentReference];
+        }
+        throw new Error(`Mocked reference not found: ${ref}`);
     }
 }
 
@@ -145,6 +156,17 @@ export class MappedReferenceResolver implements CalmReferenceResolver {
     }
 
     private getEffectiveRef(ref: string): string {
-        return this.mapping.get(ref) ?? ref;
+        const exact = this.mapping.get(ref);
+        if (exact !== undefined) {
+            return exact;
+        }
+        const { documentReference } = parseDocumentReference(ref);
+        if (documentReference.length > 0) {
+            const mappedBase = this.mapping.get(documentReference);
+            if (mappedBase !== undefined) {
+                return mappedBase;
+            }
+        }
+        return ref;
     }
 }

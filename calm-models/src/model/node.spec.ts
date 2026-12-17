@@ -296,4 +296,77 @@ describe('CalmNode', () => {
         expect(node.additionalProperties).toEqual({ foo: 'bar', bar: 42 });
         expect(node.toCanonicalSchema().additionalProperties).toEqual({ foo: 'bar', bar: 42 });
     });
+
+    describe('cross-architecture #<unique-id> stub resolution (Issue 27 Option 1)', () => {
+        const tradingSystemSchema = {
+            nodes: [
+                {
+                    'unique-id': 'web-gui',
+                    'node-type': 'webclient',
+                    name: 'TraderX Web GUI',
+                    description: 'Canonical front-end web application'
+                },
+                {
+                    'unique-id': 'order-service',
+                    'node-type': 'service',
+                    name: 'Order Service',
+                    description: 'Order execution service'
+                }
+            ],
+            relationships: []
+        };
+
+        it('strips #<unique-id> before loading and resolves both CalmCore and target CalmNode', async () => {
+            const stubSchema: CalmNodeSchema = {
+                'unique-id': 'web-gui',
+                'node-type': 'webclient',
+                name: 'TraderX Web GUI (stub)',
+                description: 'Local stub referencing canonical web-gui',
+                details: {
+                    'detailed-architecture': './trading-system.arch.json#web-gui'
+                }
+            };
+            const stubNode = CalmNode.fromSchema(stubSchema);
+
+            expect(stubNode.referencedNodeId).toBe('web-gui');
+            expect(stubNode.referencedNode).toBeUndefined();
+            expect(stubNode.details?.detailedArchitecture?.reference).toBe('./trading-system.arch.json#web-gui');
+            expect(stubNode.details?.detailedArchitecture?.documentReference).toBe('./trading-system.arch.json');
+            // Prototype getters must not add enumerable keys to CalmNode or CalmNodeDetails
+            expect(Object.keys(stubNode)).not.toContain('referencedNodeId');
+            expect(Object.keys(stubNode.details!)).not.toContain('referencedNodeId');
+
+            const loadedUrls: string[] = [];
+            const targetNode = await stubNode.resolveReferencedNode(async (url) => {
+                loadedUrls.push(url);
+                return tradingSystemSchema;
+            });
+
+            expect(loadedUrls).toEqual(['./trading-system.arch.json']);
+            expect(stubNode.details?.detailedArchitecture?.isResolved).toBe(true);
+            expect(stubNode.details?.detailedArchitecture?.value.nodes).toHaveLength(2);
+            expect(targetNode?.uniqueId).toBe('web-gui');
+            expect(targetNode?.name).toBe('TraderX Web GUI');
+            expect(stubNode.referencedNode).toBe(targetNode);
+            // Peer stub must not inline the entire sibling CalmCore into canonical details
+            expect(stubNode.toCanonicalSchema().details).toBeUndefined();
+        });
+
+        it('returns undefined from resolveReferencedNode when no #<unique-id> fragment is present', async () => {
+            const wholeDocNode = CalmNode.fromSchema({
+                'unique-id': 'trading-system',
+                'node-type': 'system',
+                name: 'Trading System',
+                description: 'Whole-document drill-down',
+                details: {
+                    'detailed-architecture': './trading-system.arch.json'
+                }
+            });
+
+            expect(wholeDocNode.referencedNodeId).toBeUndefined();
+            const resolved = await wholeDocNode.resolveReferencedNode(async () => tradingSystemSchema);
+            expect(resolved).toBeUndefined();
+            expect(wholeDocNode.details?.detailedArchitecture?.isResolved).toBe(false);
+        });
+    });
 });

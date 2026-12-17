@@ -8,8 +8,17 @@
       "type": "object",
       "properties": {
         "relationship-unique-id": {
-          "type": "string",
-          "description": "Unique identifier for the relationship in the architecture"
+          "description": "Unique identifier for the relationship in the architecture, or a cross-document calm-ref (<document>#<relationship-unique-id>)",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^#]+$"
+            },
+            {
+              "$ref": "core.json#/defs/calm-ref"
+            }
+          ]
         },
         "sequence-number": {
           "type": "integer",
